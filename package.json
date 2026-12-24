@@ -1,0 +1,38 @@
+{
+  "name": "odoo-payables-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Read-only MCP server for Odoo 19 and 20: purchase orders, vendor bills, payables aging, and a supplier invoice checked against its order and receipts",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "odoo",
+    "accounts-payable",
+    "three-way-match"
+  ],
+  "license": "MIT",
+  "author": "Vinsetra (https://vinsetra.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Vinsetra/odoo-payables-mcp.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "check": "node src/main.ts --check",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "24.19.5",
+    "typescript": "5.9.3"
+  }
+}

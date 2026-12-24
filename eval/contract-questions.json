@@ -1,0 +1,31 @@
+{
+  "about": "Questions as an AI client asks them during an invoice check, and the section of the contract that answers each. The contracts are those of contracts-example/, all made up. Two questions have no answer in the contract.",
+  "questions": [
+    {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-11-10", "question": "The invoice bills the propellers at 6.45 instead of the 6.20 on the order. May the supplier raise the price of an order that is already confirmed?", "section": 2},
+    {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-11-10", "question": "There is a line for sea freight on the bill. Who has to carry that cost?", "section": 4},
+    {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-05-20", "question": "There is a line for sea freight on the bill. Who has to carry that cost?", "section": 4},
+    {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-11-10", "question": "The invoice shows another account than the one we paid to before. What has to happen first?", "section": 7},
+    {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-11-10", "question": "The goods left three weeks after the promised day. Can we pay less?", "section": 10},
+    {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-11-10", "question": "306 propellers arrived and 300 were ordered. Is the surplus to be paid?", "section": 5},
+    {"supplier": "Lumsden Cell Technology Co., Ltd.", "day": "2026-11-12", "question": "60 packs are billed and only 50 have come in. May they bill the ten that are still in transit?", "section": 4},
+    {"supplier": "Lumsden Cell Technology Co., Ltd.", "day": "2026-11-12", "question": "They charge 95 dollars for hazardous cargo papers. Is that ours to pay?", "section": 5},
+    {"supplier": "Lumsden Cell Technology Co., Ltd.", "day": "2026-11-12", "question": "The price per battery went up since October. On what ground can it move?", "section": 2},
+    {"supplier": "Lumsden Cell Technology Co., Ltd.", "day": "2026-11-12", "question": "What is the extra 180 dollars on a bill for 10 packs?", "section": 3},
+    {"supplier": "Quillmoor Composites Co., Ltd.", "day": "2026-10-05", "question": "The bill has an extra line of 120 dollars for wooden boxes. Are we supposed to pay it?", "section": 6},
+    {"supplier": "Quillmoor Composites Co., Ltd.", "day": "2026-10-05", "question": "From which day does the time to pay run?", "section": 8},
+    {"supplier": "Quillmoor Composites Co., Ltd.", "day": "2026-10-05", "question": "They added an energy surcharge of 2 %. Is it allowed?", "section": 3},
+    {"supplier": "Quillmoor Composites Co., Ltd.", "day": "2026-10-05", "question": "We bought more than 200 frames this year. Do we get a discount on this invoice?", "section": 4},
+    {"supplier": "Veltrask Avionics GmbH", "day": "2026-11-16", "question": "The flight controllers are billed at 96.55 and not at 96.00 because of a chip shortage. Do we owe the difference?", "section": 2},
+    {"supplier": "Veltrask Avionics GmbH", "day": "2026-11-16", "question": "Do we save anything if we settle the bill this week?", "section": 8},
+    {"supplier": "Veltrask Avionics GmbH", "day": "2026-11-16", "question": "45 euro for the parcel is on the invoice of an order worth 2,880 euro. Correct?", "section": 5},
+    {"supplier": "Veltrask Avionics GmbH", "day": "2026-11-16", "question": "32 modules were in the box, we had asked for 30. Must we pay for the other two?", "section": 6},
+    {"supplier": "Orrinvale Optics B.V.", "day": "2026-11-18", "question": "Two cameras are billed though four were delivered and billed before and nothing new has come. Can they invoice what is still outstanding?", "section": 5},
+    {"supplier": "Orrinvale Optics B.V.", "day": "2026-11-18", "question": "We already transferred a part of the sum before delivery. Where should that show up?", "section": 3},
+    {"supplier": "Orrinvale Optics B.V.", "day": "2026-11-18", "question": "A courier fee of 300 euro stands on the bill for five cameras. Is there a cap?", "section": 4},
+    {"supplier": "Brackenfold Packaging LLC", "day": "2026-10-28", "question": "210 boxes are billed and the order was for 200. Is that all right?", "section": 3},
+    {"supplier": "Brackenfold Packaging LLC", "day": "2026-10-28", "question": "The unit price rose with the remark that cardboard has become dearer. Do we accept it?", "section": 2},
+    {"supplier": "Brackenfold Packaging LLC", "day": "2026-10-28", "question": "The invoice for the boxes contains 280 hryvnia for a pallet we kept. Does it belong there?", "section": 8},
+    {"supplier": "Orrinvale Optics B.V.", "day": "2026-11-18", "question": "Does the supplier have to give us a certificate of origin for the customs?", "section": null},
+    {"supplier": "Brackenfold Packaging LLC", "day": "2026-10-28", "question": "May the supplier pass our order on to another factory?", "section": null}
+  ]
+}
