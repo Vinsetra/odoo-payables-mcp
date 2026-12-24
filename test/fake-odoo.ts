@@ -54,6 +54,8 @@ export class FakeOdoo {
     'account.move': [
       { id: 1, name: 'BILL/2026/10/0003', ref: 'HRW-2026-0985', move_type: 'in_invoice', partner_id: [8, 'Harrowgate Rotor Works'], commercial_partner_id: [8, 'Harrowgate Rotor Works'], state: 'posted', payment_state: 'not_paid', invoice_date: '2026-10-24', invoice_date_due: '2026-12-20', currency_id: [1, 'USD'], amount_untaxed: 100, amount_total: 100, amount_residual: 100 },
       { id: 2, name: 'RBILL/2026/11/0001', ref: false, move_type: 'in_refund', partner_id: [12, 'Harrowgate Rotor Works, Accounts'], commercial_partner_id: [8, 'Harrowgate Rotor Works'], state: 'posted', payment_state: 'not_paid', invoice_date: '2026-11-24', invoice_date_due: '2026-12-31', currency_id: [1, 'USD'], amount_untaxed: 30, amount_total: 30, amount_residual: 30 },
+      // An invoice of the company itself: money owed to it and not by it.
+      { id: 3, name: 'INV/2026/00012', ref: 'HRW-2026-1219', move_type: 'out_invoice', partner_id: [8, 'Harrowgate Rotor Works'], commercial_partner_id: [8, 'Harrowgate Rotor Works'], state: 'posted', payment_state: 'not_paid', invoice_date: '2026-12-20', invoice_date_due: '2026-12-21', currency_id: [1, 'USD'], amount_untaxed: 9000, amount_total: 9000, amount_residual: 9000 },
     ],
     'account.move.line': [
       { id: 1, move_id: [1, 'BILL/2026/10/0003'], move_name: 'BILL/2026/10/0003', move_type: 'in_invoice', parent_state: 'posted', date: '2026-10-24', create_date: '2026-10-24 09:00:00', partner_id: [8, 'Harrowgate Rotor Works'], purchase_line_id: [1, 'P00027: Deposit'], purchase_order_id: [7, 'P00027'], product_id: false, display_type: 'product', currency_id: [1, 'USD'], price_unit: 60, price_subtotal: 50 },

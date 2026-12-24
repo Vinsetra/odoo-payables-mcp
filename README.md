@@ -28,14 +28,14 @@ For an invoice with a price rise and a delivery billed twice:
 
 | Finding | When |
 |---|---|
-| `duplicate` | the number is already on a bill of this supplier, drafts included; spaces, dashes, a №, letter case, zeros in front and look-alike Cyrillic or Greek letters do not matter; the message has the date of that bill, because some suppliers start their numbers again every year |
+| `duplicate` | the number is already on a bill of this supplier, drafts included and cancelled bills not; spaces, dashes, slashes, a №, letter case, zeros in front and look-alike Cyrillic or Greek letters do not matter, nor does an O read for a 0, or an l or I for a 1, beside other digits. So 10/1 and 101 count as one number, and the message shows how the number is written in Odoo. A number that was misread in this way is not recognised when no digit is left in its group, such as 2026-IO for 2026-10, when its zeros in front are left out as well, or when the dash, slash or space beside a letter I or O is left out as well, as in SI-1001 or 1187/IT. The message has the date of that bill, because some suppliers start their numbers again every year |
 | `duplicate_not_checked` | the supplier has more than 20,000 bills, so their numbers were not compared |
 | `supplier` | the name on the invoice is not the name of the supplier in Odoo; accents, umlauts written out (Mueller for Müller) and punctuation do not matter, nor does a usual legal form, such as Ltd or GmbH, that is missing or stands on the other side of the name |
 | `order_not_confirmed` | the order is a request, waits for approval or is cancelled |
 | `currency`, `future_date` | another currency than on the order; a date that has not come yet |
 | `total` | the lines do not add up to the printed total before tax, or the amount of a line is not its quantity times its price, by more than rounding explains |
 | `not_ordered` | no line of the order has this code or exactly this name |
-| `bill_without_order` | since the order was made, a bill of this supplier was entered that is linked to no order and has a product of this invoice, or a line without a product and the same total before tax; or a bill of this order was turned into a receipt. Odoo does not count either as billed, so the message names it, and comes back until that is put right in Odoo. When a bill is turned into a receipt, or back, Odoo changes its count only once that is confirmed |
+| `bill_without_order` | since the order was made, a bill of this supplier was entered with a line that is linked to no order and has a product of this invoice, or has no product while the bill has the same total before tax; or a bill of this order was turned into a receipt. Odoo does not count either as billed, so the message names it, and comes back until that is put right in Odoo. When a bill is turned into a receipt, or back, Odoo changes its count only once that is confirmed |
 | `order_line_unclear` | the product is on several lines of the order |
 | `quantity` | more than what is left to bill, or more in all than was ordered; several lines of one product are added up |
 | `price` | the price, or the amount of the line, is further from the order than the tolerance, 0.5 % unless you set another; or the order has no price for it, because its ordered quantity is 0 |
@@ -55,7 +55,7 @@ A clean result means that none of these differences was found. It approves nothi
 | `list_purchase_orders` | orders by supplier and billing state, the last one entered first, up to 50 at a time |
 | `get_purchase_order` | one order: units, ordered, received, billed and left to bill, prices, what is still to be taken off |
 | `list_vendor_bills` | bills and credit notes with the orders they are linked to: draft, open, overdue, paid, up to 50 at a time |
-| `payables_aging` | open bills less open credit notes, by currency and by supplier, split by days past due; `payment_entered` is the part with a payment entered and not yet booked |
+| `payables_aging` | open bills less open credit notes, split by days past due: the totals of each currency, and the 50 suppliers owed most in it, up to 200 on request; `payment_entered` is the part with a payment entered and not yet booked |
 | `find_contract_terms` | sections of the supplier's contract closest to a question, word for word; only with a [folder of contracts](#contract-terms) |
 
 A bill counts as open while an amount is left to pay on it, and as paid when nothing is, also when a credit note settled it. With the Accounting app of a paid plan Odoo shows a bill as *In Payment* until its payment is matched with the bank, and `payment` says `in_payment`. Its full amount stays open and it counts as open, unless the bank journal has an account under *Outstanding Payments accounts*: then nothing is left to pay on it, and it counts as paid. The date of an order is the day it was confirmed, and its deadline when it never was. A negative `left_to_bill` means that more was billed than ordered, that the bill came before the delivery, that goods were sent back after they were billed and a credit is due, or that a deposit or a line of returned goods is still to be taken off. `to_take_off` is the amount before tax that the next bills still have to take off for a discount, a deposit or returned goods.
@@ -178,8 +178,8 @@ Sections are compared with the question by words (BM25). With a key for OpenAI t
 - A bill entered without its order is seen only when it was entered or dated after the order, and only by its products. One without a product is seen by its number, or when its total before tax is the same to the cent.
 - A deposit billed in another currency than the order: Odoo does not keep what it comes to in the currency of the order, so a person compares it.
 - An invoice that takes a discount off at its foot, while the order has it in the prices of its lines, gives findings that a person settles.
-- Odoo keeps quantities with two decimals, unless *Product Unit* under *Decimal Accuracy* is set to more. An invoice for 48.374 kg gives a finding that a person settles.
-- So does an invoice that prints no amounts on its lines and a price cut short, such as 300 pieces at 0.33 for 100.00.
+- Odoo keeps quantities with two decimals, unless *Product Unit* under *Decimal Accuracy* is set to more. An invoice for 48.374 kg gives a finding when 48.37 is left to bill. With more left it gives none, and the bill in Odoo will say 48.37.
+- An invoice that prints no amounts on its lines and a price cut short, such as 300 pieces at 0.33 for 100.00, gives a finding that a person settles.
 - Taxes, bank details and payment terms are not compared.
 - Units of measure are shown and not compared: an order in dozens and an invoice in pieces give findings that a person settles.
 - A supplier entered twice in Odoo as two companies is two suppliers here: a number entered under the other one is not found, and neither is one on a bill without a supplier.

@@ -29,21 +29,23 @@ term never clears a finding: the person decides.`;
 // The values come back in the findings, so they cannot draw lines of their own there or hide something from the person who reads them.
 // Checked by code and not by a pattern: patterns are published to the client, and many clients refuse one with \p{...}.
 const line = (max: number) => z.string().trim().min(1).max(max).refine(isPlainLine, 'must be one line of visible text');
+/** For the values of the invoice: a long run of spaces would push what follows it out of sight. A name to look up in Odoo stays as it was sent, because it may have such spaces there. */
+const oneSpaced = (s: string) => s.replace(/\s+/gu, ' ');
 const orderName = line(64).describe('Order number as Odoo shows it, for example P00058');
 const isoDate = z.iso.date();
 
 // Every input is strict: a misspelled name is an error, not a filter that silently does nothing.
 const invoiceShape = z.strictObject({
   order: orderName,
-  supplier: line(200).describe('Name of the supplier as printed on the invoice'),
-  invoice_number: line(64).refine((s) => normalNumber(s) !== '', 'has no letter or digit').describe('The number the supplier printed on the invoice'),
+  supplier: line(200).overwrite(oneSpaced).describe('Name of the supplier as printed on the invoice'),
+  invoice_number: line(64).overwrite(oneSpaced).refine((s) => normalNumber(s) !== '', 'has no letter or digit').describe('The number the supplier printed on the invoice'),
   invoice_date: isoDate.describe('The date printed on the invoice, YYYY-MM-DD'),
   currency: z.string().regex(/^[A-Z]{3}$/).describe('Currency of the invoice, for example USD'),
   net_total: z.number().min(0, 'is below zero: credit notes cannot be checked').max(1e12).describe('Total before tax as printed on the invoice'),
   lines: z
     .array(
       z.strictObject({
-        product_code: line(200).describe('The product code printed on the line, yours or the supplier\'s. For a line without a code, such as freight, its text: it is compared with the exact name of the product in Odoo'),
+        product_code: line(200).overwrite(oneSpaced).describe('The product code printed on the line, yours or the supplier\'s. For a line without a code, such as freight, its text: it is compared with the exact name of the product in Odoo'),
         quantity: z.number().min(-1e7).max(1e7).refine((q) => q !== 0, 'must not be 0').describe('As printed, below zero when the line prints returned goods with a minus'),
         price_unit: z.number().min(-1e9).max(1e9).describe('Price of one unit before tax and after any discount. For a discount or a deposit taken off, a price below zero'),
         amount: z.number().min(-1e12).max(1e12).optional().describe('Amount of the line before tax as printed. Leave it out only when the invoice prints none'),
@@ -293,7 +295,8 @@ async function loadOrder(odoo: Reader, name: string): Promise<LoadedOrder> {
 async function checkInvoice(odoo: Reader, inv: Invoice, today: string, tolerance: number) {
   const loaded = await loadOrder(odoo, inv.order);
   // All numbers of the supplier are read and compared here: a search in the database does not know that "№ 15-A" and "15 a" are one.
-  // The number found is shown as it stands in Odoo: it has the letters and digits of the one asked about.
+  // The number found is shown as it stands in Odoo. It is the number asked about and no other text: sameNumber passes over nothing but
+  // punctuation, letter case, zeros in front and characters that look alike.
   const findings: Finding[] = [];
   let same: Row[] = [];
   try {
@@ -309,12 +312,16 @@ async function checkInvoice(odoo: Reader, inv: Invoice, today: string, tolerance
 
   // A bill typed in without the order is not counted on it as billed, so a second one for the same goods would look right. Typed in without
   // a product too, it is known by its total. Odoo counts no receipt either, not even one made from the order.
+  // With another currency no price is compared, and the decimals serve the sums of the invoice alone.
+  if (inv.currency !== loaded.order.currency) loaded.order.decimals = num((await odoo.rows('res.currency', [['name', '=', inv.currency]], ['decimal_places'], 1, 'id'))[0]?.decimal_places ?? 2);
+  // The total as printed and as the lines add up: whoever typed the bill in may have either.
+  const totals = [round(inv.net_total, loaded.order.decimals), billedNet(inv.lines, loaded.order.decimals)];
   const products = [...new Set(inv.lines.flatMap((l) => linesOf(loaded.order, l.product_code).map((o) => o.product_id)))];
   if (loaded.summary.date) {
     // By the company on the line and by the one the vendor of the bill belongs to now, as in billsOf. Two questions: with an "or" between them Odoo reads every line of the product.
     const byCompany = (path: string) => odoo.rows(
       'account.move.line',
-      ['|', ['purchase_line_id', '=', false], '&', ['purchase_line_id', 'in', loaded.lineIds], ['move_type', '=', 'in_receipt'], '|', ['product_id', 'in', products], '&', '&', ['product_id', '=', false], ['display_type', '=', 'product'], ['move_id.amount_untaxed', '=', inv.net_total], [path, '=', loaded.companyId], BILLS, ['parent_state', '!=', 'cancel'], '|', ['date', '>=', loaded.summary.date], ['create_date', '>=', loaded.made], ['move_id', 'not in', same.map((b) => b.id)]],
+      ['|', ['purchase_line_id', '=', false], '&', ['purchase_line_id', 'in', loaded.lineIds], ['move_type', '=', 'in_receipt'], '|', ['product_id', 'in', products], '&', '&', ['product_id', '=', false], ['display_type', '=', 'product'], ['move_id.amount_untaxed', 'in', totals], [path, '=', loaded.companyId], BILLS, ['parent_state', '!=', 'cancel'], '|', ['date', '>=', loaded.summary.date], ['create_date', '>=', loaded.made], ['move_id', 'not in', same.map((b) => b.id)]],
       ['move_id', 'move_name', 'date'],
       50,
       'date desc, move_name desc, id', // the order Odoo has an index for
@@ -325,12 +332,10 @@ async function checkInvoice(odoo: Reader, inv: Invoice, today: string, tolerance
       findings.push({
         code: 'bill_without_order',
         line: null,
-        message: `Since order ${inv.order}: ${bills.slice(0, 3).join(', ')}${bills.length > 3 ? ' and others' : ''}. A line there has a product of this invoice, or no product and the same total before tax, and it is linked to no order or stands on a receipt. Odoo does not count it as billed, so somebody has to see whether it is for the same goods. When a bill is turned into a receipt, or back, Odoo changes its count only once that is confirmed.`,
+        message: `Since order ${loaded.order.order}: ${bills.slice(0, 3).join(', ')}${bills.length > 3 ? ' and others' : ''}. A line there has a product of this invoice, or no product and the same total before tax, and it is linked to no order or stands on a receipt. Odoo does not count it as billed, so somebody has to see whether it is for the same goods. When a bill is turned into a receipt, or back, Odoo changes its count only once that is confirmed.`,
       });
     }
   }
-  // With another currency no price is compared, and the decimals serve the sums of the invoice alone.
-  if (inv.currency !== loaded.order.currency) loaded.order.decimals = num((await odoo.rows('res.currency', [['name', '=', inv.currency]], ['decimal_places'], 1, 'id'))[0]?.decimal_places ?? 2);
   return { ...loaded, findings: [...findings, ...match(inv, loaded.order, already, today, tolerance)] };
 }
 

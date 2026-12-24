@@ -50,22 +50,30 @@ export type Order = {
 export type Finding = { code: string; line: string | null; message: string };
 
 // Letters of the Cyrillic and Greek alphabets that look like Latin ones: a number typed on another keyboard is still the same number.
-const LOOK_ALIKE = new Map([...'АВЕКМНОРСТУХІЈЅΑΒΕΖΗΙΚΜΝΟΡΤΥΧ'].map((c, i) => [c, 'ABEKMHOPCTYXIJSABEZHIKMNOPTYX'[i]!]));
+const LOOK_ALIKE = new Map([...'АВЕКМНОРСТУХІЈЅҮԜԚӀΑΒΕΖΗΙΚΜΝΟΡΤΥΧ'].map((c, i) => [c, 'ABEKMHOPCTYXIJSYWQIABEZHIKMNOPTYX'[i]!]));
+// Letters that the eye, or a program that reads a scan, takes for digits. Not a capital L: "26I015" and "26L015" are two invoices.
+const LIKE_DIGIT = new Map([...'OoОоΟοIlІӀӏΙЗз'].map((c, i) => [c, '00000011111133'[i]!]));
+const DIGITS_AND_LIKE = new RegExp(`[0-9${[...LIKE_DIGIT.keys()].join('')}]+`, 'gu');
+const ascii = (s: string) => visible(s).replaceAll('№', '').normalize('NFKC');
+/** Read as digits only beside a digit: the I of "1/IV/2026" or of "I-2026-12" stays a letter. */
+const misread = (s: string) => ascii(s).replace(DIGITS_AND_LIKE, (run) => (/[0-9]/.test(run) ? [...run].map((c) => LIKE_DIGIT.get(c) ?? c).join('') : run));
 /** Letters and digits of an invoice number, with "/" wherever something else stood between two digits: "HRW-2026.1187" is HRW2026/1187. */
 export const normalNumber = (s: string) =>
-  [...visible(s).replaceAll('№', '').normalize('NFKC').toUpperCase()]
+  [...ascii(s).toUpperCase()]
     .map((c) => LOOK_ALIKE.get(c) ?? c)
     .join('')
     .replace(/(?<=\p{N})[^\p{L}\p{N}]+(?=\p{N})/gu, '/')
     .replace(/[^\p{L}\p{N}/]/gu, '')
     .replace(/(?<!\p{N})\/|\/(?!\p{N})/gu, '');
-/** "HRW-2026/01187", "№ hrw 2026 1187" and "HRW20261187" are one number, and so are "0015" and "15". "1/12" and "11/2" are two. */
+const sameParts = (x: string, y: string) => x === y || (x.split('/').length !== y.split('/').length && x.replaceAll('/', '') === y.replaceAll('/', ''));
+/** "HRW-2026/01187", "№ hrw 2026 1187", "HRW20261187" and "HRW-2O26-1187" are one number, and so are "0015" and "15". "1/12" and "11/2" are two. */
 export function sameNumber(a: string, b: string): boolean {
   const [x, y] = [normalNumber(a), normalNumber(b)];
-  const [p, q] = [x.split('/'), y.split('/')];
-  if (p.join('') === q.join('')) return x === y || p.length !== q.length;
   const short = (s: string) => s.replace(/(?<!\p{N})0+(?=\p{N})/gu, '');
-  return short(x) === short(y) || (p.length !== q.length && short(x).replaceAll('/', '') === short(y).replaceAll('/', ''));
+  if (sameParts(x, y) || sameParts(short(x), short(y))) return true;
+  // Zeros in front count when letters are read as digits: "CO5" is not "C5".
+  const [p, q] = [normalNumber(misread(a)), normalNumber(misread(b))];
+  return sameParts(p, q) || sameParts(p, y) || sameParts(x, q);
 }
 
 const productKey = (s: string) => s.normalize('NFKC').toUpperCase().replace(/\s+/g, ' ').trim();
@@ -124,7 +132,7 @@ export const billedNet = (lines: BilledLine[], decimals: number): number =>
 
 /** Quantities are compared with room for binary fractions, not for a real difference. */
 const above = (a: number, b: number, room = 1e-6) => a - b > room;
-export const quoted = (s: string) => `"${oneLine(s.replace(/["“”„«»]/g, "'"), 60)}"`;
+export const quoted = (s: string, max = 60) => `"${oneLine(s.replace(/["“”„«»]/g, "'"), max)}"`;
 const sum = <T>(all: T[], of: (x: T) => number) => all.reduce((n, x) => n + of(x), 0);
 
 /** What a text of the invoice may mean: the same code or the same name, letter case and spaces aside. */

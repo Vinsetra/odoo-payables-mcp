@@ -1,6 +1,6 @@
 {
   "name": "odoo-payables-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Read-only MCP server for Odoo 19 and 20: purchase orders, vendor bills, payables aging, and a supplier invoice checked against its order and receipts",
   "keywords": [

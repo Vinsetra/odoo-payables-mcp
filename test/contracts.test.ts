@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, mock, test } from 'node:test';
-import { Contracts, openAiEmbed, readContract, type Embed } from '../src/contracts.ts';
+import { Contracts, openAiEmbed, readContract, type Contract, type Embed } from '../src/contracts.ts';
 
 const FILE = `---
 supplier: Harrowgate Rotor Works
@@ -103,12 +103,22 @@ test('two contracts of one supplier on one day stop the start', () => {
 
 describe('the search', () => {
   const one = contract('2026-01-01', '2026-06-30');
-  test('without a key: words alone, and nothing is sent', async () => {
+  test('without a key: words alone, and nothing is sent; with one the service is asked', async () => {
     const sent = mock.method(globalThis, 'fetch', () => { throw new Error('sent'); });
-    const c = new Contracts([one]);
-    assert.deepEqual(await c.search(one, 'Who pays freight?').then((f) => [f.searched_by, names(f)]), ['words', ['Freight']]);
-    assert.deepEqual(names(await c.search(one, 'Is the cost of transport ours?')), [], 'no shared word, no section');
-    assert.equal(sent.mock.callCount(), 0);
+    const dir = mkdtempSync(join(tmpdir(), 'mcp-contract-'));
+    try {
+      writeFileSync(join(dir, 'a.md'), FILE);
+      const c = Contracts.load(dir);
+      const [own] = c.all as [Contract];
+      assert.deepEqual(await c.search(own, 'Who pays freight?').then((f) => [f.searched_by, names(f), f.failed]), ['words', ['Freight'], undefined]);
+      assert.deepEqual(names(await c.search(own, 'Is the cost of transport ours?')), [], 'no shared word, no section');
+      assert.equal(sent.mock.callCount(), 0);
+      const withKey = Contracts.load(dir, 'sk-1');
+      assert.ok((await withKey.search(withKey.all[0]!, 'Who pays freight?')).failed);
+      assert.ok(sent.mock.callCount() > 0);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
   test('by meaning: finds a section that shares no word; the sections go out once, and only of the contract that is asked about', async () => {
     const { embed, asked } = meaning();
