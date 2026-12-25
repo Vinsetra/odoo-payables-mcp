@@ -1,4 +1,4 @@
-// How often each way to search puts the right section first: the questions of contract-questions.json over the made-up contracts of
+// How often each way to search puts the right section first: the questions of contract-questions.json over the sample contracts of
 // contracts-example/. No Odoo. Paid, far below a cent: CONTRACTS_OPENAI_API_KEY in the environment or in the file ODOO_MCP_ENV names.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

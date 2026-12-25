@@ -1,5 +1,5 @@
 {
-  "about": "Questions as an AI client asks them during an invoice check, and the section of the contract that answers each. The contracts are those of contracts-example/, all made up. Two questions have no answer in the contract.",
+  "about": "Questions as an AI client asks them during an invoice check, and the section of the contract that answers each. The contracts are the samples of contracts-example/. Two questions have no answer in the contract.",
   "questions": [
     {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-11-10", "question": "The invoice bills the propellers at 6.45 instead of the 6.20 on the order. May the supplier raise the price of an order that is already confirmed?", "section": 2},
     {"supplier": "Harrowgate Rotor Works Co., Ltd.", "day": "2026-11-10", "question": "There is a line for sea freight on the bill. Who has to carry that cost?", "section": 4},

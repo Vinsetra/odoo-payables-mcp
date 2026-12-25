@@ -148,7 +148,7 @@ From the file that `ODOO_MCP_ENV` names, and then from that file only: a setting
 
 The check says that a price is 4 % above the order. Whether the supplier may raise it stands in the contract. `find_contract_terms` takes the order and one question and returns up to four sections with the title, version and section number.
 
-A contract is one Markdown file, as in [`contracts-example`](contracts-example): `supplier` (the name of the company exactly as in Odoo), `title`, `version`, `from` and `to` (or `null`) between two lines of `---`, then sections under headings such as `## 4 Delivery`, each with a whole number, and no text above the first one. The contracts, suppliers and products in the examples are made up.
+A contract is one Markdown file, as in [`contracts-example`](contracts-example): `supplier` (the name of the company exactly as in Odoo), `title`, `version`, `from` and `to` (or `null`) between two lines of `---`, then sections under headings such as `## 4 Delivery`, each with a whole number, and no text above the first one. The contracts, suppliers and products in the examples are sample data.
 
 - The supplier and the day come from the order in Odoo, not from the caller, and only the contract in force on that day is searched. For an order that is not confirmed the answer says so.
 - Two contracts of one supplier that hold on the same day stop the server at start.
