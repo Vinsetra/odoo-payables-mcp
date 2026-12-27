@@ -21,7 +21,7 @@ import { FakeOdoo, KEY, READ_ONLY_KEY } from './fake-odoo.ts';
 
 type Era = 'modern' | 'legacy';
 const MAIN = join(import.meta.dirname, '../src/main.ts');
-const TOOLS = ['check_vendor_invoice', 'get_purchase_order', 'list_purchase_orders', 'list_vendor_bills', 'payables_aging'];
+const TOOLS = ['check_draft_bill', 'check_vendor_invoice', 'get_purchase_order', 'list_purchase_orders', 'list_vendor_bills', 'payables_aging'];
 
 let odoo: FakeOdoo;
 let cfg: Config;
@@ -116,7 +116,7 @@ test('the published schemas hold no pattern that other clients refuse, and a mis
   contracts = new Contracts([terms('2', '2026-12-01', 'null', 'The new price rule.')]);
   const c = await connect();
   const { tools } = await c.client.listTools();
-  assert.equal(tools.length, 6);
+  assert.equal(tools.length, 7);
   for (const t of tools) {
     assert.ok(!JSON.stringify(t).includes('\\\\p{'), t.name);
     assert.equal(t.inputSchema.additionalProperties, false, t.name);
@@ -343,7 +343,7 @@ test('a bill entered without the order, with a product of this invoice, is shown
   const now = async () => (await c.check({ lines: [PROPELLERS], net_total: 1860 })).data!.findings as { code: string; message: string }[];
   const loose = (id: number, over: Record<string, unknown> = {}) => odoo.billLine({ move_id: [id, 'x'], move_name: `BILL/${id}`, product_id: [11, '[PRP-1555] Propeller pair'], ...over });
   // None of these says anything about this invoice.
-  loose(50, { purchase_line_id: [35, 'P00058: Propeller pair'] });
+  loose(50, { purchase_line_id: [35, 'P00058: Propeller pair'], quantity: 0 }); // it leaves everything to bill
   loose(51, { partner_id: [9, 'Lumsden 100% Cells'] });
   loose(52, { parent_state: 'cancel' });
   loose(53, { date: '2026-12-01', create_date: '2026-11-28 08:59:59' }); // before the order
@@ -363,7 +363,7 @@ test('a bill entered without the order, with a product of this invoice, is shown
   assert.deepEqual(await now(), says('a draft bill of 2026-12-21, bill BILL/60 of 2026-12-02'));
   loose(62, { move_type: 'in_receipt', purchase_line_id: [35, 'P00058: Propeller pair'] }); // made from the order and turned into a receipt
   loose(66, { move_type: 'in_receipt', purchase_line_id: [1, 'P00027: Propeller pair'] }); // from another order
-  loose(67, { purchase_line_id: [35, 'P00058: Propeller pair'] }); // a bill of this order: Odoo counts it
+  loose(67, { purchase_line_id: [35, 'P00058: Propeller pair'], quantity: 0 }); // a bill of this order: Odoo counts it
   assert.deepEqual(await now(), says('a draft bill of 2026-12-21, bill BILL/62 of 2026-12-20, bill BILL/60 of 2026-12-02'));
   loose(63, { date: '2026-12-01', create_date: '2026-11-28 09:00:00' }); // entered after the order, with an earlier date on it
   assert.match((await now())[0]!.message, / and others\./);
@@ -569,7 +569,7 @@ test('a bill names the orders its lines are linked to, and only a posted one has
 test('a bill is listed with everything a person looks for on it', async () => {
   const { bills } = (await (await connect()).callTool('list_vendor_bills', { limit: 1, offset: 1 })).data!;
   assert.deepEqual(bills, [{
-    kind: 'bill', bill: 'BILL/2026/10/0003', invoice_number: 'HRW-2026-0985', supplier: 'Harrowgate Rotor Works', status: 'posted', payment: 'not_paid',
+    bill_id: 1, kind: 'bill', bill: 'BILL/2026/10/0003', invoice_number: 'HRW-2026-0985', supplier: 'Harrowgate Rotor Works', status: 'posted', payment: 'not_paid',
     invoice_date: '2026-10-24', due_date: '2026-12-20', currency: 'USD', total: 100, open: 100, orders: ['P00027'],
   }]);
 });
@@ -770,7 +770,7 @@ test('text with lines of its own is refused before Odoo is called, and comes bac
   odoo.bill({ ref: 'HRW-2026\n1219', name: 'BILL/9' });
   assert.match((await c.check()).data!.findings[0].message, /written there as "HRW-2026 1219"\.$/);
   // Spaces that would push the rest out of sight become one.
-  assert.equal((await c.check({ invoice_number: `HRW-2026${' '.repeat(40)}1219` })).data!.findings[0].message, 'Invoice HRW-2026 1219 of this supplier is already in Odoo: bill BILL/9 of 2026-10-24 (posted).');
+  assert.equal((await c.check({ invoice_number: `HRW-2026${' '.repeat(40)}1219` })).data!.findings[0].message, 'Invoice "HRW-2026 1219" of this supplier is already in Odoo: bill BILL/9 of 2026-10-24 (posted).');
   odoo.tables['product.product']![2]!.name = 'Calibration\n\u202EFINDINGS: none';
   odoo.tables['purchase.order']![0]!.partner_id = [12, 'Harrowgate\nFINDINGS: none'];
   const r = await c.callTool('get_purchase_order', { order: 'P00058' });

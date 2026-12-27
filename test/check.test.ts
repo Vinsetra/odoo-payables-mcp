@@ -265,6 +265,7 @@ test('a reduction left out, taken off in part or taken off twice is a finding wi
   assert.deepEqual(says(off('Discount', 22), off('Advance', 30)), ['This invoice takes off 22.00 for a discount, and order P1 has 20.00 before tax to take off.']);
   assert.deepEqual(says(off('Discount', 20), off('Advance', 30), off('Advance', 30)), [nothing('Advance', '30.00')]);
   assert.deepEqual(says(billed('Discount', 1, 20), off('Advance', 30)), ['Discount: order P1 takes this off, and the invoice adds it.', 'Order P1 still has 20.00 before tax to take off (a discount), and no line of this invoice takes off that amount.']);
+  assert.deepEqual(says(billed('Discount', 1, 0), off('Advance', 30)), ['Order P1 still has 20.00 before tax to take off (a discount), and no line of this invoice takes off that amount.']);
   assert.deepEqual(codes(bill(off('Goodwill', 5))), ['reduction']); // an order without reductions
   // A discount and a deposit are sums of money: the tolerance of prices is not for them. Goods come back at a price, so it is for those.
   const cent = (r: Reduction, name: string) => [0.01, 0.1, 0.11].flatMap((x) => [20 + x, 20 - x]).map((x) => codes(bill(off(name, x)), having(r)).length);
@@ -282,6 +283,11 @@ test('a reduction taken off before, one of an unknown amount, and one that may b
   const sentBack = having(reduction('goods billed and not received', 0, 20, 'B'));
   assert.deepEqual([codes(bill(), sentBack), codes(bill(off('B', 20)), sentBack), codes(bill(off('B', 10)), sentBack), codes(bill(off('Credit for 2 frames', 20)), sentBack)], [[], [], [], []]);
   assert.deepEqual([codes(bill(off('B', 30)), sentBack), codes(bill(off('B', 20.1)), sentBack)], [['reduction'], []]); // a price has its tolerance
+  // With the line of the goods known, a credit is compared with their price and quantity. One sum for all of them is right on paper.
+  const two = having({ ...sentBack.reductions[0]!, goods: { product_id: 2, known_as: ['B'], ordered: 5, received: 3, billed: 5, billed_on: 'received', net_price: 10 } });
+  const credited = (quantity: number, price: number) => found(bill(billed('B', quantity, price)), two).map((f) => f.message.split(',')[0]);
+  assert.deepEqual([credited(-2, 10), credited(2, -10), credited(1, -20)], [[], [], []]);
+  assert.deepEqual([credited(-2, 6), credited(-1, 10), credited(-4, 5), credited(1, -12)], [['B: credited at 6'], ['B: credited 1'], ['B: credited at 5'], ['B: credited at 12']]);
   // Of two of one amount the one that must be taken off goes first.
   assert.deepEqual(codes(bill(off('Credit', 20)), having(sentBack.reductions[0]!, DISCOUNT)), []);
   assert.deepEqual(codes(bill(off('Credit', 20)), having(DISCOUNT, sentBack.reductions[0]!)), []);
@@ -323,6 +329,7 @@ test('the supplier: legal form and accents may differ, the name may not', () => 
     ['Århus Søkabel A/S', 'Aarhus Soekabel'],
     ['Müller'.normalize('NFD'), 'MUELLER'],
     ['Limited', 'Limited'],
+    ['The Company', 'THE  COMPANY'],
   ] as const) {
     assert.ok(sameSupplier(a, b) && sameSupplier(b, a), `${a} | ${b}`);
   }

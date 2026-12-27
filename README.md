@@ -1,12 +1,13 @@
 # odoo-payables-mcp
 
-An MCP server for the payables side of Odoo 19 and 20. An AI client such as Claude Code, Claude Desktop or Cursor can look up purchase orders and vendor bills, see what is owed, and check a supplier invoice against its order and receipts.
+An MCP server for the payables side of Odoo 19 and 20. An AI client such as Claude Code, Claude Desktop or Cursor can look up purchase orders and vendor bills, see what is owed, and check a supplier invoice, or a draft bill that is already in Odoo, against its order and receipts.
 
 It only reads: no tool creates or changes anything in Odoo.
 
 Ask, for example:
 
 - "Check this invoice against order P00058." (with the PDF in the chat)
+- "Check the drafts from Harrowgate Rotor Works that wait in Odoo."
 - "Which orders wait for a bill?"
 - "What do we owe Harrowgate Rotor Works, and how much of it is late?"
 
@@ -35,23 +36,44 @@ For an invoice with a price rise and a delivery billed twice:
 | `currency`, `future_date` | another currency than on the order; a date that has not come yet |
 | `total` | the lines do not add up to the printed total before tax, or the amount of a line is not its quantity times its price, by more than rounding explains |
 | `not_ordered` | no line of the order has this code or exactly this name |
-| `bill_without_order` | since the order was made, a bill of this supplier was entered with a line that is linked to no order and has a product of this invoice, or has no product while the bill has the same total before tax; or a bill of this order was turned into a receipt. Odoo does not count either as billed, so the message names it, and comes back until that is put right in Odoo. When a bill is turned into a receipt, or back, Odoo changes its count only once that is confirmed |
+| `bill_without_order` | since the order was made, a bill of this supplier was entered with a line that is linked to no order and has a product of this invoice, or has no product while the bill has the same total before tax; or a bill of this order was turned into a receipt. Odoo does not count either as billed, so the message names it, and comes back until that is put right in Odoo, for example by a credit note for all of it. When a bill is turned into a receipt, or back, Odoo changes its count only once that is confirmed |
 | `order_line_unclear` | the product is on several lines of the order |
-| `quantity` | more than what is left to bill, or more in all than was ordered; several lines of one product are added up |
+| `quantity` | more than what is left to bill, or more in all than was ordered; several lines of one product are added up; or a credit for goods billed too much takes back only a part of them |
 | `price` | the price, or the amount of the line, is further from the order than the tolerance, 0.5 % unless you set another; or the order has no price for it, because its ordered quantity is 0 |
 | `reduction` | the order has a discount line, a line of returned goods that have already left or a deposit billed before, and the invoice does not take it off in full; or the invoice takes off something the order does not have |
 
 What is left to bill follows the product's own setting in Odoo: *On received quantities* counts receipts, *On ordered quantities* (usual for services) counts the order. Prices are compared before tax and after the discount, also when the order shows prices with tax. A product is found by your internal reference, by the supplier's own code or name for it from the *Purchase* tab, or by its exact name. A discount, a deposit or a credit for returned goods on the invoice is a line with an amount below zero, and it is found by its amount when its name differs.
 
-Each invoice is compared with what is in Odoo at that moment, so check it before you enter its bill: afterwards its own bill is found as a duplicate. When a supplier sends several invoices for one order, enter the bill of the first before you check the second, and enter it from the order: tick the order in the list *Purchase Orders* and press *Create Bills*, press *Upload Bill* on the order itself, or choose the order in *Auto-Complete* on the bill. A bill typed in by hand is not counted on the order.
+Each invoice is compared with what is in Odoo at that moment, so check it before you enter its bill: afterwards its own bill is found as a duplicate. A draft that is already in Odoo is checked by [`check_draft_bill`](#a-draft-that-is-already-in-odoo) instead. When a supplier sends several invoices for one order, enter the bill of the first before you check the second, and enter it from the order: tick the order in the list *Purchase Orders* and press *Create Bills*, press *Upload Bill* on the order itself, or choose the order in *Auto-Complete* on a bill that has no lines yet. A bill typed in by hand is not counted on the order.
 
 A clean result means that none of these differences was found. It approves nothing.
+
+## A draft that is already in Odoo
+
+`check_draft_bill` takes the id of a draft bill, whoever entered it: a person or a program. `list_vendor_bills` returns the id, and it is also the number at the end of the address when the draft is open in the browser. The tool follows the links from the lines of the draft to the orders and compares each order by the rules of [the check](#the-check). The draft itself is left out of what is billed and of the numbers already in Odoo, so it is no duplicate of itself. The rules are the same code, and these findings come on top or mean something else here:
+
+| Finding | When |
+|---|---|
+| `no_number`, `no_date` | the bill reference or the invoice date is empty. Without a number nobody looked for a duplicate |
+| `no_order` | no line with an amount is linked to an order, so quantities and prices were not compared |
+| `line_without_order` | a line stands beside linked ones without a link of its own, and Odoo does not count it as billed |
+| `product` | a line has another product than the line of the order it is linked to, or none |
+| `supplier` | the draft has no vendor, or the vendor of the draft is not the one of the order |
+| `total` | the lines do not add up to the total before tax, for example because of a cash rounding |
+| `unit` | a line counts in another unit than the order, so its quantity and price were not compared |
+| `deposit` | the draft bills a deposit, and the order does not tell what was agreed |
+| `no_lines` | no line has an amount, and none has a product and a quantity |
+
+It reads Odoo and never the invoice. A price typed in wrong is found when it differs from the order; a wrong date or a wrong digit in the number is not. Compare the draft with the paper before you post it.
+
+After *Reverse and Create Invoice* the new draft bears the number of the bill it replaces, and is a `duplicate` of it. Lines that *Bill Matching* > *Add to Purchase Order* put on an order out of the draft itself have their quantity and price from the draft, so a wrong price on them is not found, and a wrong quantity only when it is billed by what was received.
 
 ## Tools
 
 | Tool | What it returns |
 |---|---|
 | `check_vendor_invoice` | the differences between an invoice and its order |
+| `check_draft_bill` | the differences between a draft bill in Odoo and the orders it is linked to |
 | `list_purchase_orders` | orders by supplier and billing state, the last one entered first, up to 50 at a time |
 | `get_purchase_order` | one order: units, ordered, received, billed and left to bill, prices, what is still to be taken off |
 | `list_vendor_bills` | bills and credit notes with the orders they are linked to: draft, open, overdue, paid, up to 50 at a time |
@@ -172,26 +194,27 @@ Sections are compared with the question by words (BM25). With a key for OpenAI t
 
 ## Limits
 
-- One order for one invoice, up to 100 lines. Credit notes cannot be checked.
+- One order for one invoice, up to 100 lines. Credit notes cannot be checked. A draft bill in Odoo is checked with up to 20 orders.
 - Goods sent back after they were billed are not a finding when the invoice leaves them out. For a product billed on received quantities look for a negative `left_to_bill` in `get_purchase_order`; for one billed on ordered quantities compare `received` with `billed`.
 - A credit note that lowers only the price, entered with the full quantity, makes Odoo count the goods as not billed, and this check with it.
+- When a draft credit note or receipt is turned into a bill, or only the unit on a draft is changed, Odoo does not renew the billed quantity of the order. So the linked bills are added up here, and the higher figure counts: `billed` may be above what the order shows in Odoo.
 - A bill entered without its order is seen only when it was entered or dated after the order, and only by its products. One without a product is seen by its number, or when its total before tax is the same to the cent.
 - A deposit billed in another currency than the order: Odoo does not keep what it comes to in the currency of the order, so a person compares it.
 - An invoice that takes a discount off at its foot, while the order has it in the prices of its lines, gives findings that a person settles.
 - Odoo keeps quantities with two decimals, unless *Product Unit* under *Decimal Accuracy* is set to more. An invoice for 48.374 kg gives a finding when 48.37 is left to bill. With more left it gives none, and the bill in Odoo will say 48.37.
 - An invoice that prints no amounts on its lines and a price cut short, such as 300 pieces at 0.33 for 100.00, gives a finding that a person settles.
 - Taxes, bank details and payment terms are not compared.
-- Units of measure are shown and not compared: an order in dozens and an invoice in pieces give findings that a person settles.
+- The units of measure of an invoice are shown and not compared: an order in dozens and an invoice in pieces give findings that a person settles. Those of a draft in Odoo are compared.
 - A supplier entered twice in Odoo as two companies is two suppliers here: a number entered under the other one is not found, and neither is one on a bill without a supplier.
 - When a contact person is merged into one of another company, or moved there, Odoo leaves the old company on that person's bills. Asked by either name, the tools find those bills. In the aging they stand in a row under the old company, and the total for the new one has that row in it. When two companies are merged, all bills go to the one that stays, and the old name is gone.
-- On Odoo 20 a supplier with a parent company is a part of that company: its bills, debts and contracts are those of the parent. The check takes an invoice in either name.
+- On Odoo 20 a supplier with a parent company is a part of that company: its bills, debts and contracts are those of the parent. The check takes an invoice in either name. A draft in the name of another company or contact under that parent gives a finding that a person settles; one in the name of a company or contact below the vendor of the order gives none.
 - A bill paid in instalments counts by the last of them, in the aging and among the overdue bills, so an earlier one that is late does not show as late.
 - The aging refuses more than 20,000 open documents at once: name a supplier then. Not in it: draft bills, journal entries, and payments not matched with a bill.
 - After the *Control Policy* of a product is changed, Odoo keeps its old figures on open orders until the next receipt or bill. Here `left_to_bill` and the check use the new setting at once; `billing` and the lists by billing state are Odoo's own and change only then.
 - One check asks Odoo several questions, one after another. A bill entered in the seconds between them may be missed.
 - One company for one server: the default company of the key's user. A branch is a company of its own in Odoo and is not read with it.
 
-Tested on Odoo 19.0 (build 20261127) and 20.0 (build 20261223) Community. Not tested on Enterprise.
+Tested on Odoo 19.0 (build 20261127) and 20.0 (build 20261223, `check_draft_bill` on build 20261227) Community. Not tested on Enterprise.
 
 ## Development
 

@@ -69,13 +69,14 @@ async function post(cfg: Config, model: string, method: string, body: Record<str
 // What the key is used for: these models, these fields, methods that read. A field missing here cannot be asked for by any tool.
 const READABLE = {
   'purchase.order': ['name', 'partner_id', 'state', 'date_order', 'date_approve', 'currency_id', 'amount_untaxed', 'amount_total', 'invoice_status', 'create_date', 'partner_id.commercial_partner_id'],
-  'purchase.order.line': ['order_id', 'product_id', 'display_type', 'is_downpayment', 'product_qty', 'qty_received', 'qty_invoiced', 'price_unit', 'discount', 'price_subtotal', 'uom_id', 'product_uom_id'],
+  'purchase.order.line': ['order_id', 'product_id', 'display_type', 'is_downpayment', 'product_qty', 'qty_received', 'qty_invoiced', 'price_unit', 'discount', 'price_subtotal', 'uom_id', 'product_uom_id', 'sequence'],
   'product.product': ['default_code', 'name', 'product_tmpl_id', 'purchase_method'],
   'product.supplierinfo': ['partner_id', 'product_tmpl_id', 'product_id', 'product_code', 'product_name', 'date_end'],
-  'account.move': ['name', 'ref', 'move_type', 'partner_id', 'state', 'payment_state', 'invoice_date', 'invoice_date_due', 'currency_id', 'amount_total', 'amount_residual', 'commercial_partner_id', 'partner_id.commercial_partner_id'],
-  'account.move.line': ['purchase_line_id', 'purchase_order_id', 'parent_state', 'move_type', 'move_id', 'move_name', 'date', 'create_date', 'partner_id', 'product_id', 'display_type', 'currency_id', 'price_subtotal', 'move_id.amount_untaxed', 'partner_id.commercial_partner_id', 'move_id.partner_id.commercial_partner_id'],
-  'res.partner': ['name', 'complete_name', 'commercial_partner_id'],
+  'account.move': ['name', 'ref', 'move_type', 'partner_id', 'state', 'payment_state', 'invoice_date', 'invoice_date_due', 'currency_id', 'amount_untaxed', 'amount_total', 'amount_residual', 'commercial_partner_id', 'partner_id.commercial_partner_id'],
+  'account.move.line': ['name', 'purchase_line_id', 'purchase_order_id', 'parent_state', 'move_type', 'move_id', 'move_name', 'date', 'create_date', 'partner_id', 'product_id', 'display_type', 'currency_id', 'quantity', 'price_unit', 'discount', 'product_uom_id', 'price_subtotal', 'move_id.amount_untaxed', 'move_id.payment_state', 'partner_id.commercial_partner_id', 'move_id.partner_id.commercial_partner_id'],
+  'res.partner': ['name', 'complete_name', 'commercial_partner_id', 'type'],
   'res.currency': ['name', 'decimal_places'],
+  'uom.uom': ['factor'],
   'res.company': ['name'],
 } as const;
 export type ReadableModel = keyof typeof READABLE;
@@ -202,4 +203,4 @@ export class Reader {
 
 export const MODELS = Object.keys(READABLE) as ReadableModel[];
 /** The fields the tools read, without those of the other version of Odoo. */
-export const fieldsOf = (model: ReadableModel, unitField: string): string[] => READABLE[model].filter((f) => !f.includes('.') && (!['uom_id', 'product_uom_id'].includes(f) || f === unitField));
+export const fieldsOf = (model: ReadableModel, unitField: string): string[] => READABLE[model].filter((f) => !f.includes('.') && (model !== 'purchase.order.line' || !['uom_id', 'product_uom_id'].includes(f) || f === unitField));

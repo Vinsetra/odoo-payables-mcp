@@ -8,7 +8,7 @@ export const KEY = 'r'.repeat(40);
 export const READ_ONLY_KEY = `ro_${KEY}_oak`; // as Odoo 20 makes them
 
 const MADE = '2026-11-28 09:00:00'; // when the orders were entered
-const PIECES = { display_type: false, is_downpayment: false, product_uom_id: [1, 'Units'] };
+const PIECES = { sequence: 10, display_type: false, is_downpayment: false, product_uom_id: [1, 'Units'] };
 
 export class FakeOdoo {
   calls: { path: string; body: Record<string, unknown>; db: unknown }[] = [];
@@ -26,8 +26,9 @@ export class FakeOdoo {
     'res.company': [{ id: 1, name: 'Veltrask Avionics' }],
     'res.users': [{ id: 1, company_id: [9, 'Another company'] }, { id: 2, company_id: [1, 'Veltrask Avionics'] }], // the second is the user of the key
     'res.currency': [{ id: 1, name: 'USD', decimal_places: 2 }, { id: 2, name: 'KWD', decimal_places: 3 }, { id: 3, name: 'JPY', decimal_places: 0 }],
+    'uom.uom': [{ id: 1, factor: 1 }, { id: 4, factor: 1 }, { id: 7, factor: 12 }], // units, hours, dozens
     'res.partner': [
-      { id: 8, name: 'Harrowgate Rotor Works', complete_name: 'Harrowgate Rotor Works', commercial_partner_id: [8, 'Harrowgate Rotor Works'] },
+      { id: 8, type: 'contact', name: 'Harrowgate Rotor Works', complete_name: 'Harrowgate Rotor Works', commercial_partner_id: [8, 'Harrowgate Rotor Works'] },
       { id: 9, name: 'Lumsden 100% Cells', complete_name: 'Lumsden 100% Cells', commercial_partner_id: [9, 'Lumsden 100% Cells'] },
       { id: 12, name: 'Accounts', complete_name: 'Harrowgate Rotor Works, Accounts', commercial_partner_id: [8, 'Harrowgate Rotor Works'] },
     ],
@@ -58,7 +59,7 @@ export class FakeOdoo {
       { id: 3, name: 'INV/2026/00012', ref: 'HRW-2026-1219', move_type: 'out_invoice', partner_id: [8, 'Harrowgate Rotor Works'], commercial_partner_id: [8, 'Harrowgate Rotor Works'], state: 'posted', payment_state: 'not_paid', invoice_date: '2026-12-20', invoice_date_due: '2026-12-21', currency_id: [1, 'USD'], amount_untaxed: 9000, amount_total: 9000, amount_residual: 9000 },
     ],
     'account.move.line': [
-      { id: 1, move_id: [1, 'BILL/2026/10/0003'], move_name: 'BILL/2026/10/0003', move_type: 'in_invoice', parent_state: 'posted', date: '2026-10-24', create_date: '2026-10-24 09:00:00', partner_id: [8, 'Harrowgate Rotor Works'], purchase_line_id: [1, 'P00027: Deposit'], purchase_order_id: [7, 'P00027'], product_id: false, display_type: 'product', currency_id: [1, 'USD'], price_unit: 60, price_subtotal: 50 },
+      { id: 1, name: 'P00027: Deposit', move_id: [1, 'BILL/2026/10/0003'], move_name: 'BILL/2026/10/0003', move_type: 'in_invoice', parent_state: 'posted', date: '2026-10-24', create_date: '2026-10-24 09:00:00', partner_id: [8, 'Harrowgate Rotor Works'], purchase_line_id: [1, 'P00027: Deposit'], purchase_order_id: [7, 'P00027'], product_id: false, display_type: 'product', currency_id: [1, 'USD'], quantity: 1, price_unit: 60, discount: 0, product_uom_id: [1, 'Units'], price_subtotal: 50 },
     ],
   };
   #fields = Object.fromEntries(Object.entries(this.tables).map(([model, rows]) => [model, new Set(rows.flatMap((r) => Object.keys(r)))]));
