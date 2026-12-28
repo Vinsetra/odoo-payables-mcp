@@ -1,0 +1,92 @@
+{
+  "manifest_version": "0.3",
+  "name": "odoo-payables-mcp",
+  "display_name": "Payables for Odoo",
+  "version": "1.3.0",
+  "description": "Checks supplier invoices and draft bills in Odoo 19 and 20 against their orders and receipts. It only reads.",
+  "author": {
+    "name": "Vinsetra",
+    "url": "https://vinsetra.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Vinsetra/odoo-payables-mcp"
+  },
+  "documentation": "https://github.com/Vinsetra/odoo-payables-mcp#readme",
+  "support": "https://github.com/Vinsetra/odoo-payables-mcp/issues",
+  "icon": "icon.png",
+  "license": "MIT",
+  "keywords": ["odoo", "accounts-payable", "three-way-match"],
+  "server": {
+    "type": "node",
+    "entry_point": "src/main.ts",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/src/main.ts"],
+      "env": {
+        "ODOO_URL": "${user_config.odoo_url}",
+        "ODOO_DB": "${user_config.odoo_db}",
+        "ODOO_API_KEY": "${user_config.odoo_api_key}",
+        "ODOO_PRICE_TOLERANCE_PERCENT": "${user_config.price_tolerance}",
+        "ODOO_CONTRACTS_DIR": "${user_config.contracts_dir}",
+        "ODOO_MCP_LOG_DIR": "${user_config.log_dir}"
+      }
+    }
+  },
+  "compatibility": {
+    "runtimes": {
+      "node": ">=24"
+    }
+  },
+  "tools": [
+    { "name": "check_vendor_invoice", "description": "The differences between an invoice and its order" },
+    { "name": "check_draft_bill", "description": "The differences between a draft bill in Odoo and the orders it is linked to" },
+    { "name": "list_purchase_orders", "description": "Purchase orders by supplier and billing state" },
+    { "name": "get_purchase_order", "description": "One order: ordered, received, billed and left to bill" },
+    { "name": "list_vendor_bills", "description": "Vendor bills and credit notes with the orders they are linked to" },
+    { "name": "payables_aging", "description": "What is owed, split by days past due" },
+    { "name": "find_contract_terms", "description": "Sections of the supplier's contract closest to a question; only with a folder of contracts" }
+  ],
+  "user_config": {
+    "odoo_url": {
+      "type": "string",
+      "title": "Odoo address",
+      "description": "The address of your Odoo without what follows the name, for example https://your-odoo.example.com (ODOO_URL)",
+      "required": true
+    },
+    "odoo_db": {
+      "type": "string",
+      "title": "Database",
+      "description": "The name of the database. Needed only when one address serves several (ODOO_DB)",
+      "required": false
+    },
+    "odoo_api_key": {
+      "type": "string",
+      "title": "API key",
+      "description": "The key of an Odoo user that may only read accounting. The documentation shows how to make one (ODOO_API_KEY)",
+      "sensitive": true,
+      "required": true
+    },
+    "price_tolerance": {
+      "type": "number",
+      "title": "Price tolerance, percent",
+      "description": "How far a billed price may be from the price of the order (ODOO_PRICE_TOLERANCE_PERCENT)",
+      "default": 0.5,
+      "min": 0,
+      "max": 20,
+      "required": false
+    },
+    "contracts_dir": {
+      "type": "directory",
+      "title": "Folder with supplier contracts",
+      "description": "Contracts as Markdown files, to look up what was agreed. The documentation shows the format (ODOO_CONTRACTS_DIR)",
+      "required": false
+    },
+    "log_dir": {
+      "type": "string",
+      "title": "Log",
+      "description": "Each call is written to a log on this computer. Enter off for no log, or the full path of another folder (ODOO_MCP_LOG_DIR)",
+      "required": false
+    }
+  }
+}

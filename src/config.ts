@@ -43,10 +43,10 @@ export function checkAddress(value: string): string {
   try {
     u = new URL(value);
   } catch {
-    throw new Error('ODOO_URL is not an address');
+    throw new Error('ODOO_URL must be a whole address, for example https://your-odoo.example.com');
   }
   if (u.username || u.password || u.pathname !== '/' || u.search || u.hash) {
-    throw new Error('ODOO_URL must be the bare address, without a user, path or query');
+    throw new Error('ODOO_URL must be the bare address, without a user, path or query, for example https://your-odoo.example.com');
   }
   if (u.protocol !== 'https:' && !(u.protocol === 'http:' && LOOPBACK.includes(u.hostname))) {
     throw new Error('ODOO_URL must be https; http is allowed for this computer only');
@@ -63,13 +63,17 @@ export function defaultLogDir(env: Env = process.env, platform: string = process
   return join(env.XDG_STATE_HOME || join(home, '.local', 'state'), 'odoo-payables-mcp');
 }
 
+// Claude Desktop passes the placeholder of a field that was left empty in the extension as it stands in manifest.json.
+const NOT_FILLED_IN = /^\$\{user_config\.\w+\}$/;
+
 const reader = (env: Env) => {
   const from = env.ODOO_MCP_ENV ? parseEnvFile(env.ODOO_MCP_ENV) : env;
-  return (name: string) => from[name] || undefined;
+  return (name: string) => (from[name] && !NOT_FILLED_IN.test(from[name]!) ? from[name] : undefined);
 };
 const SETTINGS = ['ODOO_URL', 'ODOO_DB', 'ODOO_API_KEY', 'ODOO_PRICE_TOLERANCE_PERCENT', 'ODOO_CONTRACTS_DIR', 'CONTRACTS_OPENAI_API_KEY', 'ODOO_MCP_LOG_DIR', 'ODOO_MCP_LOG_DAYS'];
 /** Settings that stand in the environment only while a file is named: the server works without them, and the person should know. */
 export const leftOut = (env: Env = process.env) => {
+  if (!env.ODOO_MCP_ENV) return [];
   const get = reader(env);
   return SETTINGS.filter((name) => env[name] && !get(name));
 };

@@ -88,7 +88,7 @@ Names of products and units come in the language of the user whose key it is. Gi
 
 ## Set up
 
-You need [Node.js](https://nodejs.org) 24 or later, [Git](https://git-scm.com) and an Odoo database with the Purchase and Invoicing apps. On Odoo's paid plans the external API [comes with the Custom plan only](https://www.odoo.com/pricing); Community has it.
+You need an Odoo database with the Purchase and Invoicing apps. On Odoo's paid plans the external API [comes with the Custom plan only](https://www.odoo.com/pricing); Community has it.
 
 ### 1. A user in Odoo that only reads
 
@@ -99,9 +99,21 @@ Give the server a user of its own, so that its key opens no more than it needs. 
 3. Give the user a password: the gear beside the name (three dots on Odoo 20) > Change Password. Sign in as that user in a private window.
 4. Open My Preferences > Security. On Odoo 20 press *Create Read-only API Key*: Odoo then refuses every change made with this key, whatever its user may do. On Odoo 19 press *Add API Key* and choose how long the key lives, from *1 Day* to *3 Months*. Copy the key, Odoo shows it once.
 
-This user reads all of accounting and cannot change orders, bills, suppliers or products; `--check` in step 2 asks Odoo whether that is so. Its key lives three months at most on Odoo 19 and one month on Odoo 20. After that the tools answer that Odoo did not accept the key; make a new one the same way.
+This user reads all of accounting and cannot change orders, bills, suppliers or products; `--check` of the [server from this repository](#any-other-client-the-server-from-this-repository) asks Odoo whether that is so. Its key lives three months at most on Odoo 19 and one month on Odoo 20. After that the tools answer that Odoo did not accept the key; make a new one the same way.
 
-### 2. The server
+### 2. Claude Desktop: the extension
+
+1. Download [odoo-payables-mcp.mcpb](https://github.com/Vinsetra/odoo-payables-mcp/releases/latest/download/odoo-payables-mcp.mcpb).
+2. In Claude Desktop open Settings > Desktop app and press *Manage* beside *Extensions*. There press *Advanced settings* > *Install extension* and choose the file.
+3. Enter the address of your Odoo and the key from step 1. The name of the database is needed when one address serves several. The other fields can stay as they are.
+
+Claude warns that an extension has access to everything on your computer and that Anthropic has not verified its developer. [Where your data goes](#where-your-data-goes) says what this one reads, sends and writes.
+
+Then open a new chat in Claude Desktop (a session that runs in the cloud does not see the extension) and ask "Which company do you read in Odoo, and what does it owe?". When Claude says that the extension has failed, the reason is in its log: the file with *Payables for Odoo* in its name, in `%LOCALAPPDATA%\Claude\logs` on Windows and `~/Library/Logs/Claude` on macOS. For a new version download the file again and install it the same way.
+
+### Any other client: the server from this repository
+
+You need [Node.js](https://nodejs.org) 24 or later and [Git](https://git-scm.com).
 
 ```
 git clone https://github.com/Vinsetra/odoo-payables-mcp.git
@@ -127,9 +139,7 @@ In PowerShell: `$env:ODOO_MCP_ENV="C:\path\to\settings.env"; node src/main.ts --
 
 The first line names the address and the database it asked; every other line should say `ok`. The line `company` names the company whose books are read. A line `WARN` says that the user may change orders, bills, suppliers or products, which this server does not need, or that a contract names a supplier Odoo does not have. Other rights of the user are not looked at.
 
-### 3. The client
-
-The server runs from this folder, so keep it. Claude Desktop: Settings > Developer > Edit Config. Cursor: the file `~/.cursor/mcp.json`. Add this with full paths, on Windows also with `/`, then quit the client and start it again:
+The server runs from this folder, so keep it. In Cursor open the file `~/.cursor/mcp.json`, in Claude Desktop without the extension Settings > Developer > Edit Config. Add this with full paths, on Windows also with `/`, then quit the client and start it again:
 
 ```json
 {
@@ -153,7 +163,7 @@ Put a path that has a space in double quotes.
 
 ### Settings
 
-From the file that `ODOO_MCP_ENV` names, and then from that file only: a setting that stands only in the environment is left out, and the server and `--check` say so. Without that file, from environment variables.
+The extension has a field for each of these except `CONTRACTS_OPENAI_API_KEY` and `ODOO_MCP_LOG_DAYS`. The server from this repository takes them from the file that `ODOO_MCP_ENV` names, and then from that file only: a setting that stands only in the environment is left out, and the server and `--check` say so. Without that file, from environment variables.
 
 | Setting | Meaning |
 |---|---|
@@ -188,7 +198,7 @@ Sections are compared with the question by words (BM25). With a key for OpenAI t
 
 - What a tool returns goes to your AI client and from there to the model it uses. Supplier names, prices and debts are in it.
 - The server talks to your Odoo, over https. With `CONTRACTS_OPENAI_API_KEY` it also sends the question and the text of the contract that was asked about to OpenAI. It sends nothing anywhere else.
-- Each call that passes the check of its input is written to a log on your computer: the tool, what was asked, what came of it. It holds supplier names and amounts and never the key. The folder is `%LOCALAPPDATA%\odoo-payables-mcp\logs` on Windows, `~/Library/Logs/odoo-payables-mcp` on macOS, `~/.local/state/odoo-payables-mcp` on Linux.
+- Each call that passes the check of its input is written to a log on your computer: the tool, what was asked, what came of it. It holds supplier names and amounts and never the key. The folder is `%LOCALAPPDATA%\odoo-payables-mcp\logs` on Windows, `~/Library/Logs/odoo-payables-mcp` on macOS, `~/.local/state/odoo-payables-mcp` on Linux. With the extension on Windows, if that folder is not there, look under `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\odoo-payables-mcp\logs`: Windows keeps there what Claude Desktop writes. `off` in the field *Log* switches the log off.
 - Treat the key as a password. The server uses it only to read, from a fixed list of models and fields, and the language, time zone and company of its user, but whoever takes an ordinary key can do whatever its user can do in Odoo. A read-only key of Odoo 20 changes nothing.
 - Names and references in Odoo are written by other people. The server strips line breaks and invisible characters from them and tells the model that they are data, not instructions. That lowers the risk that a text in Odoo steers the model; it does not remove it.
 
@@ -218,7 +228,7 @@ Tested on Odoo 19.0 (build 20261127) and 20.0 (build 20261223, `check_draft_bill
 
 ## Development
 
-`npm ci`, then `npm test` and `npm run typecheck`. The tests run the rules and the whole server through a real MCP client, in the 2026-07-28 protocol and in the one before it, against a stand-in for Odoo. There is no build step: Node runs the TypeScript files as they are.
+`npm ci`, then `npm test` and `npm run typecheck`. The tests run the rules and the whole server through a real MCP client, in the 2026-07-28 protocol and in the one before it, against a stand-in for Odoo. There is no build step: Node runs the TypeScript files as they are, in the extension too. The extension is a zip of `manifest.json`, `src` and the packages the server needs; GitHub makes it from every push and starts it.
 
 ## Report a problem
 

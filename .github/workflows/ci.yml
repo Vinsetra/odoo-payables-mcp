@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # by release.yml
 permissions:
   contents: read
 jobs:
@@ -35,3 +36,24 @@ jobs:
         with:
           node-version: 24
       - run: npm audit --omit=dev
+  # The file for Claude Desktop: a zip of the manifest, the source and the packages the server needs. It is unpacked again and started.
+  extension:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: zip -q -r -D -X odoo-payables-mcp.mcpb manifest.json package.json icon.png LICENSE src node_modules -x '*.map' '*.d.ts' '*.d.mts' '*.d.cts'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension
+          path: odoo-payables-mcp.mcpb
+          if-no-files-found: error
+      - run: unzip -q odoo-payables-mcp.mcpb -d "$RUNNER_TEMP/extension"
+      - run: npm ci --ignore-scripts
+      - run: EXTENSION_DIR="$RUNNER_TEMP/extension" node --test test/extension.test.ts

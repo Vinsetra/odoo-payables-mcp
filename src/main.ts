@@ -20,6 +20,6 @@ try {
     process.on('SIGINT', () => void handle.close());
   }
 } catch (e) {
-  console.error(`odoo-payables: ${(e as Error).message}`);
-  process.exitCode = 1;
+  // Claude Desktop keeps the process open around the server, so it has to end itself; the message goes out first.
+  process.stderr.write(`odoo-payables: ${(e as Error).message}\n`, () => process.exit(1));
 }
