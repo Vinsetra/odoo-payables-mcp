@@ -31,7 +31,7 @@ function explain(cfg: Config, status: number, body: unknown): OdooFailure {
   if (status === 404) return new OdooFailure('Odoo does not know this address, model or database. When one server holds several databases, ODOO_DB names the right one.', detail);
   // An error of Odoo itself has a name. Without one it is a page of whatever stands in front.
   if (typeof b.name !== 'string') return new OdooFailure(`The answer (${status}) did not come from Odoo itself. A web server or a sign-in page in front of it may have refused the request, or not reached Odoo.`, detail);
-  if (status === 401) return new OdooFailure('Odoo did not accept the API key: it is wrong, removed or expired.', detail);
+  if (status === 401) return new OdooFailure('Odoo did not accept the API key: it is wrong, removed or expired. No call will work until a person makes a new key in Odoo (My Preferences > Security), puts it into ODOO_API_KEY and starts this server again.', detail);
   if (status === 403) return new OdooFailure('Odoo refused: the user of this key has no right to do that.', detail);
   // What Odoo says may repeat a text typed in there, so it goes to the log.
   return new OdooFailure(`Odoo failed (${status}). The log of this server, unless it is off, has its words.`, detail);

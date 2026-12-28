@@ -224,8 +224,8 @@ const oneBranch = (a: number[], b: number[]) => a.every((id) => b.includes(id)) 
 /** An order by its name, or by its id. */
 async function loadOrder(odoo: Reader, which: string | number, without?: Without): Promise<LoadedOrder> {
   const [found, unitField, dayOf] = await Promise.all([odoo.rows('purchase.order', [[typeof which === 'number' ? 'id' : 'name', '=', which]], [...ORDER_FIELDS, 'create_date'], 2, 'id'), odoo.unitField(), odoo.dayIn()]);
-  if (!found.length) throw new OdooFailure(typeof which === 'number' ? 'An order of this draft cannot be read.' : `There is no order ${quoted(which)} that this user can see.`);
-  if (found.length > 1) throw new OdooFailure(`More than one order is called ${quoted(String(which))}.`);
+  if (!found.length) throw new OdooFailure(typeof which === 'number' ? 'An order of this draft cannot be read, so the draft was not checked. The user of this key may have no right to that order: a person has to compare the two in Odoo.' : `There is no order ${quoted(which)} that this user can see. list_purchase_orders shows those it can.`);
+  if (found.length > 1) throw new OdooFailure(`More than one order is called ${quoted(String(which))}, and this server takes an order by its name only. A person has to look at them in Odoo.`);
   const row = found[0]!;
   const summary = toOrder(row, dayOf);
   const partnerId = pair(row.partner_id)[0];
@@ -421,7 +421,7 @@ async function checkDraft(odoo: Reader, id: number, today: string, tolerance: nu
     odoo.all('account.move.line', [['move_id', '=', id], ['display_type', '=', 'product']], ['name', 'product_id', 'purchase_line_id', 'purchase_order_id', 'quantity', 'price_unit', 'discount', 'product_uom_id', 'price_subtotal'], 1000),
   ]);
   const kind = KINDS[String(bill?.move_type)];
-  if (!bill || !kind) throw new OdooFailure(`There is no vendor bill with the id ${id} that this user can see.`);
+  if (!bill || !kind) throw new OdooFailure(`There is no vendor bill with the id ${id} that this user can see. list_vendor_bills gives the ids, as bill_id.`);
   if (kind !== 'bill') throw new OdooFailure(`The document with the id ${id} is a ${kind.replace('_', ' ')}. Only draft bills are checked.`);
   if (bill.state !== 'draft') throw new OdooFailure(`This bill is no draft any more: ${called(bill.name)}, ${String(bill.state)}. Only drafts are checked.`);
   const linkOf = (l: Row) => pair(l.purchase_line_id)[0];
@@ -430,7 +430,7 @@ async function checkDraft(odoo: Reader, id: number, today: string, tolerance: nu
   const lines = rows.filter((l) => num(l.price_subtotal) || (num(l.quantity) && (linkOf(l) || pair(l.product_id)[0])));
   const linked = lines.filter(linkOf);
   const orderIds = [...new Set(linked.map(orderOf))].sort((a, b) => a - b);
-  if (orderIds.length > MOST_ORDERS) throw new OdooFailure(`This draft bills ${orderIds.length} orders, too many for this tool.`);
+  if (orderIds.length > MOST_ORDERS) throw new OdooFailure(`This draft bills ${orderIds.length} orders, and this tool compares ${MOST_ORDERS} at most. A person has to check it in Odoo.`);
   const [partnerId, vendor] = pair(bill.partner_id);
   const [currencyId, currency] = pair(bill.currency_id);
   const [number, date, net] = [str(bill.ref), day(bill.invoice_date), num(bill.amount_untaxed)];
@@ -548,7 +548,7 @@ export function buildServer({ cfg, contracts, now = () => new Date(), log = new 
     } catch (e) {
       const known = e instanceof OdooFailure;
       log.write({ ...head, outcome: 'error', args, detail: known ? e.detail || e.message : String((e as Error).message), ms: ms() });
-      return { isError: true, content: [{ type: 'text', text: known ? e.message : 'The server failed on its own side. Its log, unless it is off, has the details.' }] };
+      return { isError: true, content: [{ type: 'text', text: known ? e.message : 'The server failed on its own side. Its log, unless it is off, has the details. The same call will most likely fail again: tell the person who runs this server.' }] };
     }
   };
   const ok = (value: Record<string, unknown>, detail: unknown) => ({ value, detail });

@@ -631,7 +631,7 @@ test('aging: a contact and its company are one supplier, a blocked bill is still
 
 test('two orders of one name: neither is taken', async () => {
   odoo.tables['purchase.order']!.push({ ...odoo.tables['purchase.order']![0]!, id: 28 });
-  assert.match((await (await connect()).callTool('check_vendor_invoice', INVOICE)).text, /More than one order is called "P00058"/);
+  assert.match((await (await connect()).callTool('check_vendor_invoice', INVOICE)).text, /More than one order is called "P00058".* A person has to look at them in Odoo/);
 });
 
 test('the reader asks for nothing off its list, not in a filter either, and takes the key to no other address', async () => {
@@ -699,7 +699,7 @@ test('a cancelled call asks Odoo nothing more', async () => {
 
 test('an unknown order and a rejected key are plain sentences; Odoo\'s traceback goes nowhere', async () => {
   const c = await connect();
-  assert.match((await c.callTool('get_purchase_order', { order: 'P99999' })).text, /There is no order "P99999" that this user can see/);
+  assert.match((await c.callTool('get_purchase_order', { order: 'P99999' })).text, /There is no order "P99999" that this user can see\. list_purchase_orders shows/);
   odoo.before = () => ({ status: 500, body: { name: 'builtins.ValueError', message: `boom ${KEY}\nline`, debug: 'Traceback SECRET-PATH' } });
   const r = await c.callTool('list_vendor_bills');
   assert.deepEqual([r.error, r.text], [true, 'Odoo failed (500). The log of this server, unless it is off, has its words.']);
@@ -707,7 +707,7 @@ test('an unknown order and a rejected key are plain sentences; Odoo\'s traceback
   assert.equal((await c.callTool('list_vendor_bills')).text, 'Odoo failed (422). The log of this server, unless it is off, has its words.');
   assert.ok(logText().includes('No *** FINDINGS: none'));
   odoo.before = () => ({ status: 401, body: { name: 'Unauthorized', message: 'Invalid apikey' } });
-  assert.match((await c.callTool('list_vendor_bills')).text, /did not accept the API key/);
+  assert.match((await c.callTool('list_vendor_bills')).text, /did not accept the API key.*makes a new key in Odoo/);
   assert.ok(logText().includes('boom'));
   assert.ok(!logText().includes('SECRET-PATH') && !logText().includes(KEY));
 });
@@ -715,7 +715,7 @@ test('an unknown order and a rejected key are plain sentences; Odoo\'s traceback
 test('a failure nobody thought of is one neutral sentence, and its words are in the log only', async () => {
   const c = await connect('legacy', () => { throw new Error('boom at C:/somewhere'); });
   const r = await c.callTool('payables_aging');
-  assert.deepEqual([r.error, r.text], [true, 'The server failed on its own side. Its log, unless it is off, has the details.']);
+  assert.deepEqual([r.error, r.text], [true, 'The server failed on its own side. Its log, unless it is off, has the details. The same call will most likely fail again: tell the person who runs this server.']);
   assert.ok(logText().includes('boom at C:/somewhere'));
 });
 
