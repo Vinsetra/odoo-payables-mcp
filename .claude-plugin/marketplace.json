@@ -1,0 +1,15 @@
+{
+  "name": "vinsetra",
+  "description": "Payables for Odoo: supplier invoices and draft bills checked against their orders",
+  "owner": {
+    "name": "Vinsetra",
+    "email": "hello@vinsetra.com"
+  },
+  "plugins": [
+    {
+      "name": "payables-for-odoo",
+      "source": "./plugin",
+      "description": "Checks supplier invoices and draft bills in Odoo 19 and 20 against their orders and receipts, and shows what is owed. It only reads."
+    }
+  ]
+}

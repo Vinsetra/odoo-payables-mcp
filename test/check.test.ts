@@ -446,6 +446,8 @@ test('settings from a file come from that file alone: a variable left by another
     assert.throws(() => loadConfig(left), /ODOO_URL is not set in the file named by ODOO_MCP_ENV$/);
     writeFileSync(file, 'ODOO_URL=https://file.example.com\nODOO_API_KEY=k\n', 'utf16le'); // what ">" writes in Windows PowerShell
     assert.throws(() => loadConfig(left), /not UTF-8 text/);
+    // The message goes to the model: a key pasted there is not repeated.
+    assert.throws(() => loadConfig({ ODOO_MCP_ENV: 'pasted-key' }), { message: 'the file named by ODOO_MCP_ENV cannot be read (ENOENT)' });
   } finally {
     rmSync(dir, { recursive: true });
   }

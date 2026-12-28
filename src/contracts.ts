@@ -3,6 +3,7 @@
 // carries the cost of transport» share no word. Without the key nothing leaves this computer.
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { quoted } from './check.ts';
 import { postJson } from './http.ts';
 import { oneLine, visible } from './text.ts';
 
@@ -14,6 +15,9 @@ const TERMS = 4;
 // Reciprocal rank fusion: 1 / (60 + place) from each list; the list by meaning counts twice.
 const FUSION = 60;
 const MEANING_COUNTS = 2;
+/** The name of a file in a message: the supplier may have chosen it, so it stands in quotation marks as a name and not as a sentence of this server. */
+const called = (file: string) => quoted(file, 100);
+const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
 /** 2026-02-30 is not a day: Date refuses it or turns it into another one. */
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 
@@ -23,10 +27,10 @@ export type Embed = (texts: string[]) => Promise<number[][]>;
 export type Found = { searched_by: 'words_and_meaning' | 'words'; sections: Section[]; failed?: string };
 export type How = 'words' | 'meaning' | 'both';
 
-/** Front matter of `key: value` lines, then one section for each `## <number> <name>`. A file that breaks this form stops the start. */
+/** Front matter of `key: value` lines, then one section for each `## <number> <name>`. With a file that breaks this form the server reads nothing and names it. */
 export function readContract(text: string, file: string): Contract {
   const bad = (what: string): never => {
-    throw new Error(`${file}: ${what}`);
+    throw new Error(`${called(file)}: ${what}`);
   };
   // Without the characters nobody sees, so that the model reads the term a person reads.
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(visible(text)) ?? bad('no block of settings between two lines of ---');
@@ -104,7 +108,7 @@ export class Contracts {
   constructor(all: Contract[], embed?: Embed) {
     for (const [i, a] of all.entries()) {
       for (const b of all.slice(i + 1)) {
-        if (oneLine(a.supplier) === oneLine(b.supplier) && a.from <= (b.to ?? '9999') && b.from <= (a.to ?? '9999')) throw new Error(`${a.file} and ${b.file}: two contracts of one supplier hold on the same day`);
+        if (oneLine(a.supplier) === oneLine(b.supplier) && a.from <= (b.to ?? '9999') && b.from <= (a.to ?? '9999')) throw new Error(`${called(a.file)} and ${called(b.file)}: two contracts of one supplier hold on the same day`);
       }
     }
     this.all = all;
@@ -112,11 +116,25 @@ export class Contracts {
   }
 
   static load(dir: string, openAiKey?: string): Contracts {
-    const files = readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.md')).sort();
-    // A link may lead out of the folder, to a file nobody meant to show.
-    for (const f of files) if (!lstatSync(join(dir, f)).isFile()) throw new Error(`${f}: not a file but a link or a folder. Put the contract itself here`);
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch (e) {
+      throw new Error(`the folder in ODOO_CONTRACTS_DIR cannot be read (${codeOf(e)})`);
+    }
+    const files = names.filter((f) => f.toLowerCase().endsWith('.md')).sort();
     if (!files.length) throw new Error('ODOO_CONTRACTS_DIR holds no contract (*.md)');
-    return new Contracts(files.map((f) => readContract(readFileSync(join(dir, f), 'utf8'), f)), openAiKey ? openAiEmbed(openAiKey) : undefined);
+    // Node.js puts the whole path into its message, and this one goes to the model.
+    const read = <T>(f: string, how: (path: string) => T): T => {
+      try {
+        return how(join(dir, f));
+      } catch (e) {
+        throw new Error(`${called(f)}: cannot be read (${codeOf(e)})`);
+      }
+    };
+    // A link may lead out of the folder, to a file nobody meant to show.
+    for (const f of files) if (!read(f, (path) => lstatSync(path)).isFile()) throw new Error(`${called(f)}: not a file but a link or a folder. Put the contract itself here`);
+    return new Contracts(files.map((f) => readContract(read(f, (path) => readFileSync(path, 'utf8')), f)), openAiKey ? openAiEmbed(openAiKey) : undefined);
   }
 
   /** The contracts with this supplier, whatever their days. */

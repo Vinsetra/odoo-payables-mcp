@@ -25,7 +25,12 @@ const LOOPBACK = ['127.0.0.1', 'localhost', '[::1]'];
 
 function parseEnvFile(path: string): Record<string, string> {
   const out: Record<string, string> = {};
-  const text = readFileSync(path, 'utf8');
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (e) {
+    throw new Error(`the file named by ODOO_MCP_ENV cannot be read (${(e as NodeJS.ErrnoException).code})`);
+  }
   if (text.includes(String.fromCharCode(0))) throw new Error('the file named by ODOO_MCP_ENV is not UTF-8 text: save it again with the encoding UTF-8');
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();

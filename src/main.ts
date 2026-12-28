@@ -3,20 +3,34 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { leftOut, loadConfig } from './config.ts';
 import { Contracts } from './contracts.ts';
-import { buildServer } from './server.ts';
+import { buildServer, type Deps } from './server.ts';
 import { checkSetup } from './setup.ts';
 
+const onlyCheck = process.argv.includes('--check');
+const say = (text: string) => console.error(`odoo-payables: ${text}`);
+
 try {
-  const cfg = loadConfig();
-  for (const name of leftOut()) console.error(`odoo-payables: ${name} is set in the environment and not in the file named by ODOO_MCP_ENV, so it is not used`);
-  const contracts = cfg.contractsDir ? Contracts.load(cfg.contractsDir, cfg.contractsOpenAiKey) : undefined;
-  if (process.argv.includes('--check')) {
-    const { ok, lines } = await checkSetup(cfg, contracts);
+  // The plugin holds plain JavaScript: an old Node.js would start it and fail in the middle of an answer.
+  if (!Map.groupBy) throw new Error(`this needs Node.js 22 or later, and it was started with ${process.version}`);
+  let deps: Deps;
+  try {
+    const cfg = loadConfig();
+    for (const name of leftOut()) say(`${name} is set in the environment and not in the file named by ODOO_MCP_ENV, so it is not used`);
+    deps = { cfg, contracts: cfg.contractsDir ? Contracts.load(cfg.contractsDir, cfg.contractsOpenAiKey) : undefined };
+  } catch (e) {
+    if (onlyCheck) throw e;
+    // Of a server that has ended a client shows only that it failed. This one stays, reads nothing, and each of its tools says what is wrong.
+    const wrong = (e as Error).message;
+    say(wrong);
+    deps = { cfg: { url: 'https://odoo.invalid', readKey: '', priceTolerancePercent: 0.5, logDir: null, logDays: 1 }, wrong };
+  }
+  if (onlyCheck) {
+    const { ok, lines } = await checkSetup(deps.cfg, deps.contracts);
     console.log(lines.join('\n'));
     process.exitCode = ok ? 0 : 1;
   } else {
-    const handle = serveStdio(() => buildServer({ cfg, contracts }), { onerror: (e) => console.error(`odoo-payables: ${e.message}`) });
-    console.error(`odoo-payables: ready, read only${contracts ? `, ${contracts.all.length} contracts` : ''}`);
+    const handle = serveStdio(() => buildServer(deps), { onerror: (e) => say(e.message) });
+    if (!deps.wrong) say(`ready, read only${deps.contracts ? `, ${deps.contracts.all.length} contracts` : ''}`);
     process.on('SIGINT', () => void handle.close());
   }
 } catch (e) {

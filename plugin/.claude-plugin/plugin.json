@@ -1,0 +1,77 @@
+{
+  "name": "payables-for-odoo",
+  "displayName": "Payables for Odoo",
+  "version": "1.4.0",
+  "description": "Checks supplier invoices and draft bills in Odoo 19 and 20 against their orders and receipts, and shows what is owed. It only reads.",
+  "author": {
+    "name": "Vinsetra",
+    "email": "hello@vinsetra.com",
+    "url": "https://vinsetra.com"
+  },
+  "homepage": "https://github.com/Vinsetra/odoo-payables-mcp",
+  "repository": "https://github.com/Vinsetra/odoo-payables-mcp",
+  "documentationUrl": "https://github.com/Vinsetra/odoo-payables-mcp/blob/main/plugin/README.md",
+  "supportUrl": "https://github.com/Vinsetra/odoo-payables-mcp/issues",
+  "privacyPolicyUrl": "https://github.com/Vinsetra/odoo-payables-mcp/blob/main/plugin/README.md#privacy",
+  "license": "MIT",
+  "keywords": ["odoo", "accounts-payable", "three-way-match", "vendor-bills", "purchase-orders"],
+  "icon": "./icon.png",
+  "mcpServers": {
+    "odoo-payables": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/main.mjs"],
+      "env": {
+        "ODOO_URL": "${user_config.odoo_url}",
+        "ODOO_DB": "${user_config.odoo_db}",
+        "ODOO_API_KEY": "${user_config.odoo_api_key}",
+        "ODOO_PRICE_TOLERANCE_PERCENT": "${user_config.price_tolerance}",
+        "ODOO_CONTRACTS_DIR": "${user_config.contracts_dir}",
+        "ODOO_MCP_LOG_DIR": "${user_config.log_dir}",
+        "ODOO_MCP_ENV": "",
+        "CONTRACTS_OPENAI_API_KEY": ""
+      }
+    }
+  },
+  "userConfig": {
+    "odoo_url": {
+      "type": "string",
+      "title": "Odoo address",
+      "description": "The address of your Odoo without what follows the name, for example https://your-odoo.example.com (ODOO_URL)",
+      "required": true
+    },
+    "odoo_db": {
+      "type": "string",
+      "title": "Database",
+      "description": "The name of the database. Needed only when one address serves several (ODOO_DB)",
+      "required": false
+    },
+    "odoo_api_key": {
+      "type": "string",
+      "title": "API key",
+      "description": "The key of an Odoo user that may only read accounting. The documentation shows how to make one (ODOO_API_KEY)",
+      "sensitive": true,
+      "required": true
+    },
+    "price_tolerance": {
+      "type": "number",
+      "title": "Price tolerance, percent",
+      "description": "How far a billed price may be from the price of the order (ODOO_PRICE_TOLERANCE_PERCENT)",
+      "default": 0.5,
+      "min": 0,
+      "max": 20,
+      "required": false
+    },
+    "contracts_dir": {
+      "type": "directory",
+      "title": "Folder with supplier contracts",
+      "description": "Contracts as Markdown files, to look up what was agreed. The documentation shows the format (ODOO_CONTRACTS_DIR)",
+      "required": false
+    },
+    "log_dir": {
+      "type": "string",
+      "title": "Log",
+      "description": "Each call is written to a log on this computer. Enter off for no log, or the full path of another folder (ODOO_MCP_LOG_DIR)",
+      "required": false
+    }
+  }
+}

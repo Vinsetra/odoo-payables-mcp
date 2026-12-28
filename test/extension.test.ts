@@ -6,9 +6,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { FakeOdoo, KEY } from './fake-odoo.ts';
+import { assertSays, startInstalled } from './start-installed.ts';
 
 const REPO = resolve(import.meta.dirname, '..');
 const EXTENSION = resolve(process.env.EXTENSION_DIR ?? REPO);
@@ -29,36 +28,8 @@ afterEach(async () => {
 });
 
 /** Starts the server as Claude Desktop does: a field that was left empty and has no default stays in the environment as its placeholder. */
-async function start(fields: Record<string, string>) {
-  const values: Record<string, string> = { __dirname: EXTENSION };
-  for (const [name, field] of Object.entries<{ default?: unknown }>(manifest.user_config)) {
-    const value = fields[name] ?? field.default;
-    if (value !== undefined) values[`user_config.${name}`] = String(value);
-  }
-  const fill = (text: string) => text.replace(/\$\{([^}]+)\}/g, (whole, name) => values[name] ?? whole);
-  const { command, args, env } = manifest.server.mcp_config;
-  assert.equal(command, 'node');
-  const transport = new StdioClientTransport({
-    command: process.execPath,
-    args: args.map(fill),
-    env: { ...Object.fromEntries(Object.entries<string>(env).map(([k, v]) => [k, fill(v)])), HOME: home, USERPROFILE: home, LOCALAPPDATA: home, XDG_STATE_HOME: home },
-    stderr: 'pipe',
-  });
-  let said = '';
-  transport.stderr!.on('data', (d) => (said += d));
-  const client = new Client({ name: 'test', version: '1' });
-  try {
-    await client.connect(transport);
-    const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-    const orders = await client.callTool({ name: 'list_purchase_orders', arguments: {} });
-    return { tools, orders, said, server: client.getServerVersion() };
-  } catch (e) {
-    if (!said) throw e;
-    return { tools: [], orders: undefined, said, server: undefined };
-  } finally {
-    await client.close();
-  }
-}
+const start = (given: Record<string, string>) =>
+  startInstalled({ command: manifest.server.mcp_config, fields: manifest.user_config, folder: ['__dirname', EXTENSION], empty: (placeholder) => placeholder }, given, home);
 
 test('one version in the package, the extension and the registry entry', () => {
   const { version } = json(REPO, 'package.json');
@@ -78,16 +49,21 @@ test('the extension starts with the required fields alone', async () => {
   assert.ok(existsSync(join(home, 'odoo-payables-mcp')) || existsSync(join(home, 'Library')), 'the log is on');
 });
 
-test('a wrong setting ends the server at once', () => {
+test('an old Node.js ends the server at once, and a wrong setting ends --check', () => {
   // Claude Desktop runs the server inside a program of its own that stays open. Here a timer does that.
-  const stayOpen = 'data:text/javascript,setInterval(() => {}, 1000)';
-  const { status, stderr } = spawnSync(process.execPath, ['--import', stayOpen, join(EXTENSION, 'src/main.ts')], {
-    env: { ODOO_URL: 'odoo.example.com', ODOO_API_KEY: KEY, HOME: home, USERPROFILE: home, LOCALAPPDATA: home },
-    encoding: 'utf8',
-    timeout: 10_000,
-  });
-  assert.equal(status, 1);
-  assert.match(stderr, /^odoo-payables: ODOO_URL/);
+  const stayOpen = 'setInterval(() => {}, 1000)';
+  const run = (first: string, ...args: string[]) =>
+    spawnSync(process.execPath, ['--import', `data:text/javascript,${first}`, join(EXTENSION, 'src/main.ts'), ...args], {
+      env: { ODOO_URL: 'odoo.example.com', ODOO_API_KEY: KEY, HOME: home, USERPROFILE: home, LOCALAPPDATA: home },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+  const old = run(`${stayOpen};delete Map.groupBy`);
+  assert.equal(old.status, 1);
+  assert.match(old.stderr, /^odoo-payables: this needs Node\.js 22 or later/);
+  const check = run(stayOpen, '--check');
+  assert.equal(check.status, 1);
+  assert.match(check.stderr, /^odoo-payables: ODOO_URL/);
 });
 
 test('every field of the extension reaches its setting', async () => {
@@ -95,6 +71,14 @@ test('every field of the extension reaches its setting', async () => {
   const all = await start(given);
   assert.deepEqual(all.tools, manifest.tools.map((t: { name: string }) => t.name).sort());
   assert.ok(!existsSync(join(home, 'odoo-payables-mcp')) && !existsSync(join(home, 'Library')), 'no log');
-  assert.match((await start({ ...given, price_tolerance: '21' })).said, /ODOO_PRICE_TOLERANCE_PERCENT must be a number from 0 to 20/);
-  assert.match((await start({ ...given, odoo_db: KEY.replaceAll('r', 'a') })).said, /ODOO_DB holds an API key/);
+});
+
+test('the extension stays when a setting is wrong or missing, and every way to it says which one', async () => {
+  const given = { odoo_url: url, odoo_api_key: KEY };
+  assertSays(await start({ ...given, price_tolerance: '21' }), /ODOO_PRICE_TOLERANCE_PERCENT must be a number from 0 to 20/);
+  assertSays(await start({ ...given, odoo_db: KEY.replaceAll('r', 'a') }), /ODOO_DB holds an API key/);
+  assertSays(await start({ ...given, contracts_dir: join(home, 'none') }), /the folder in ODOO_CONTRACTS_DIR cannot be read \(ENOENT\)/);
+  assertSays(await start({ odoo_url: 'odoo.example.com', odoo_api_key: KEY }), /ODOO_URL must be a whole address/);
+  assertSays(await start({ odoo_url: url }), /ODOO_API_KEY is not set/);
+  assert.equal(odoo.calls.length, 0, 'it asks Odoo nothing');
 });

@@ -109,7 +109,17 @@ This user reads all of accounting and cannot change orders, bills, suppliers or 
 
 Claude warns that an extension has access to everything on your computer and that Anthropic has not verified its developer. [Where your data goes](#where-your-data-goes) says what this one reads, sends and writes.
 
-Then open a new chat in Claude Desktop (a session that runs in the cloud does not see the extension) and ask "Which company do you read in Odoo, and what does it owe?". When Claude says that the extension has failed, the reason is in its log: the file with *Payables for Odoo* in its name, in `%LOCALAPPDATA%\Claude\logs` on Windows and `~/Library/Logs/Claude` on macOS. For a new version download the file again and install it the same way.
+Then open a new chat in Claude Desktop (a session that runs in the cloud does not see the extension) and ask "Which company do you read in Odoo, and what does it owe?". When a field is missing or has a wrong form, the answer names it. When Claude says that the extension has failed, the reason is in its log: the file with *Payables for Odoo* in its name, in `%LOCALAPPDATA%\Claude\logs` on Windows and `~/Library/Logs/Claude` on macOS. For a new version download the file again and install it the same way.
+
+### Claude Code: the plugin
+
+With [Node.js](https://nodejs.org) 22 or later on your computer, start `claude` in the terminal and enter:
+
+```
+/plugin install payables-for-odoo --marketplace Vinsetra/odoo-payables-mcp
+```
+
+Then fill in its options, with `/plugin configure payables-for-odoo` when you are not asked for them: the address of your Odoo and the key from step 1. The [page of the plugin](plugin/README.md) shows the way in VS Code, the other options and what to do when something does not work.
 
 ### Any other client: the server from this repository
 
@@ -153,7 +163,7 @@ The server runs from this folder, so keep it. In Cursor open the file `~/.cursor
 }
 ```
 
-Claude Code takes one command:
+Claude Code without the plugin takes one command:
 
 ```
 claude mcp add --scope user odoo-payables -e ODOO_MCP_ENV=/path/to/settings.env "--" node /path/to/odoo-payables-mcp/src/main.ts
@@ -163,7 +173,9 @@ Put a path that has a space in double quotes.
 
 ### Settings
 
-The extension has a field for each of these except `CONTRACTS_OPENAI_API_KEY` and `ODOO_MCP_LOG_DAYS`. The server from this repository takes them from the file that `ODOO_MCP_ENV` names, and then from that file only: a setting that stands only in the environment is left out, and the server and `--check` say so. Without that file, from environment variables.
+The extension and the plugin have a field for each of these except `CONTRACTS_OPENAI_API_KEY` and `ODOO_MCP_LOG_DAYS`. The plugin takes `ODOO_MCP_LOG_DAYS` from an environment variable, and it searches contracts by words only. The server from this repository takes all of them from the file that `ODOO_MCP_ENV` names, and then from that file only: a setting that stands only in the environment is left out, and the server and `--check` say so. Without that file, from environment variables.
+
+When a setting is missing or wrong, the server starts, reads nothing and logs nothing, and each of its tools answers with what to correct. `--check` ends with the same words. The server looks at its settings and at the contracts only when it starts, so quit your client and open it again after you have changed a file.
 
 | Setting | Meaning |
 |---|---|
@@ -183,7 +195,7 @@ The check says that a price is 4 % above the order. Whether the supplier may rai
 A contract is one Markdown file, as in [`contracts-example`](contracts-example): `supplier` (the name of the company exactly as in Odoo), `title`, `version`, `from` and `to` (or `null`) between two lines of `---`, then sections under headings such as `## 4 Delivery`, each with a whole number, and no text above the first one. The contracts, suppliers and products in the examples are sample data.
 
 - The supplier and the day come from the order in Odoo, not from the caller, and only the contract in force on that day is searched. For an order that is not confirmed the answer says so.
-- Two contracts of one supplier that hold on the same day stop the server at start.
+- When two contracts of one supplier hold on the same day, or a file has another form, no tool reads anything until that is corrected and the server has been started again: each one answers with the name of the file.
 - The closest sections do not always answer the question, and a term never clears a finding: a person decides.
 
 Sections are compared with the question by words (BM25). With a key for OpenAI they are also compared by meaning, and the two lists are joined. On 24 questions over the seven example contracts, both written by one author (`node eval/contract-search.ts`, 2026-12-23; it needs a paid key for OpenAI):
@@ -197,7 +209,7 @@ Sections are compared with the question by words (BM25). With a key for OpenAI t
 ## Where your data goes
 
 - What a tool returns goes to your AI client and from there to the model it uses. Supplier names, prices and debts are in it.
-- The server talks to your Odoo, over https. With `CONTRACTS_OPENAI_API_KEY` it also sends the question and the text of the contract that was asked about to OpenAI. It sends nothing anywhere else.
+- The server talks to your Odoo, over https. With `CONTRACTS_OPENAI_API_KEY`, which the plugin does not take, it also sends the question and the text of the contract that was asked about to OpenAI. It sends nothing anywhere else.
 - Each call that passes the check of its input is written to a log on your computer: the tool, what was asked, what came of it. It holds supplier names and amounts and never the key. The folder is `%LOCALAPPDATA%\odoo-payables-mcp\logs` on Windows, `~/Library/Logs/odoo-payables-mcp` on macOS, `~/.local/state/odoo-payables-mcp` on Linux. With the extension on Windows, if that folder is not there, look under `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\odoo-payables-mcp\logs`: Windows keeps there what Claude Desktop writes. `off` in the field *Log* switches the log off.
 - Treat the key as a password. The server uses it only to read, from a fixed list of models and fields, and the language, time zone and company of its user, but whoever takes an ordinary key can do whatever its user can do in Odoo. A read-only key of Odoo 20 changes nothing.
 - Names and references in Odoo are written by other people. The server strips line breaks and invisible characters from them and tells the model that they are data, not instructions. That lowers the risk that a text in Odoo steers the model; it does not remove it.
@@ -228,7 +240,7 @@ Tested on Odoo 19.0 (build 20261127) and 20.0 (build 20261223, `check_draft_bill
 
 ## Development
 
-`npm ci`, then `npm test` and `npm run typecheck`. The tests run the rules and the whole server through a real MCP client, in the 2026-07-28 protocol and in the one before it, against a stand-in for Odoo. There is no build step: Node runs the TypeScript files as they are, in the extension too. The extension is a zip of `manifest.json`, `src` and the packages the server needs; GitHub makes it from every push and starts it.
+`npm ci`, then `npm test` and `npm run typecheck`. The tests run the rules and the whole server through a real MCP client, in the 2026-07-28 protocol and in the one before it, against a stand-in for Odoo. Node runs the TypeScript files as they are, in the extension too. Only the plugin is built, because it is installed without its packages: `npm run plugin` writes `plugin/server` from `src`, and a test fails when the two differ. The extension is a zip of `manifest.json`, `src` and the packages the server needs; GitHub makes it from every push and starts it.
 
 ## Report a problem
 

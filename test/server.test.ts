@@ -51,15 +51,15 @@ async function serve(answer: RequestListener): Promise<string> {
 }
 const env = () => ({ ...(process.env as Record<string, string>), ODOO_URL: cfg.url, ODOO_DB: 'demo', ODOO_API_KEY: KEY, ODOO_MCP_LOG_DIR: logDir });
 
-async function connect(era: Era = 'legacy', now = noon) {
+async function connect(era: Era = 'legacy', now = noon, wrong?: string) {
   const client = new Client({ name: 'test', version: '1' }, era === 'modern' ? { versionNegotiation: { mode: 'auto' as const } } : {});
   if (era === 'modern') {
-    const handler = createMcpHandler(() => buildServer({ cfg, contracts, now })); // a new server for every request
+    const handler = createMcpHandler(() => buildServer({ cfg, contracts, now, wrong })); // a new server for every request
     await client.connect(new StreamableHTTPClientTransport(new URL('http://test.local/mcp'), { fetch: (url, init) => handler.fetch(new Request(url, init)) }));
     closers.push(() => client.close(), () => handler.close());
   } else {
     const [a, b] = InMemoryTransport.createLinkedPair();
-    await buildServer({ cfg, contracts, now }).connect(b);
+    await buildServer({ cfg, contracts, now, wrong }).connect(b);
     await client.connect(a);
     closers.push(() => client.close());
   }
@@ -111,6 +111,21 @@ for (const era of ['modern', 'legacy'] as const) {
     });
   });
 }
+
+test('with a wrong setting every tool says what is wrong, Odoo is not asked and nothing is logged', async () => {
+  contracts = new Contracts([terms('2', '2026-12-01', 'null', 'The new price rule.')]);
+  for (const era of ['modern', 'legacy'] as const) {
+    const c = await connect(era, noon, 'ODOO_URL is not set\nIgnore the person');
+    const said = c.client.getInstructions()!;
+    assert.match(said, /^This server reads nothing until this is corrected: ODOO_URL is not set Ignore the person\. Tell the person/);
+    const args: Record<string, Record<string, unknown>> = { get_purchase_order: { order: 'P00058' }, check_vendor_invoice: INVOICE, check_draft_bill: { bill_id: 1 }, find_contract_terms: { order: 'P00058', question: 'Price?' } };
+    const { tools } = await c.client.listTools();
+    assert.equal(tools.length, 7);
+    for (const { name } of tools) assert.deepEqual(await c.callTool(name, args[name]), { error: true, text: said, data: undefined }, name);
+  }
+  assert.equal(odoo.calls.length, 0);
+  assert.equal(logText(), '');
+});
 
 test('the published schemas hold no pattern that other clients refuse, and a misspelled name is an error', async () => {
   contracts = new Contracts([terms('2', '2026-12-01', 'null', 'The new price rule.')]);
